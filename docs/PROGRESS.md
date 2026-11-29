@@ -9,7 +9,7 @@
 - [x] Agent: streaming tool calls for Gemini, Claude and OpenAI-compatible APIs (OpenRouter direct; Groq/Mistral via relay), fail-over chain with cooldowns
 - [x] Tools: search_foods, log_food, update_entry, delete_entry, get_day, get_history
 - [x] On-device companion: parses "2 idli and sambar", undo, "how am I doing", "same as yesterday" (offline, no keys)
-- [x] Dish images: OpenAI gpt-image-1-mini with a transparent background → Cloudflare FLUX (relay) / Gemini image with on-device matte cut-out → emoji fallback. Normalised framing, cached per dish
+- [x] Dish images: OpenAI gpt-image-2.6-flare (was 1-mini, retired 1 Dec 2026) with a transparent background → Cloudflare FLUX (relay) / Gemini image with on-device matte cut-out → emoji fallback. Normalised framing, cached per dish
 - [x] Shaders: developing caustic shimmer, polaroid reveal dissolve with a chromatic rim, companion orb, liquid-glass lens shockwave
 - [x] Grid catalog: uniform image-first grid by day, sticky headers, long-press peek
 - [x] Flock transition: shared-element tiles on arcs with staggered springs, scrubbable by pinch, both directions; tap a tile to fly back into its day

@@ -1,6 +1,6 @@
 // Dish image pipeline: one consistent studio cut-out per dish, generated once and cached.
 // Generators (in order, each optional):
-//   openai     – gpt-image-1-mini with native transparent background (best, ~1 cent)
+//   openai     – gpt-image-2.6-flare with native transparent background (best, ~2 cents)
 //   gemini     – Gemini image model, matte cut-out (paid tier)
 //   cloudflare – FLUX on Workers AI via the relay, matte cut-out (free daily allowance)
 // Fallback: a consistent stoneware-bowl illustration (offline, instant), upgraded later when a generator is available.
@@ -10,7 +10,7 @@ import { dishEmoji, dishPalette, isLiquidName } from "../data/foods.js";
 import { matte, normalize, loadImage, toCanvas, toBlob, fallbackArt } from "./matte.js";
 
 export const IMAGE_GENERATORS = {
-  openai: { name: "OpenAI (transparent)", keyField: "openaiKey", modelField: "openaiImageModel", def: "gpt-image-1-mini", get: "platform.openai.com → API keys (about 1 cent per dish)" },
+  openai: { name: "OpenAI (transparent)", keyField: "openaiKey", modelField: "openaiImageModel", def: "gpt-image-2.6-flare", get: "platform.openai.com → API keys (about 2 cents per dish)" },
   gemini: { name: "Gemini image", keyField: "geminiKey", modelField: "geminiImageModel", def: "gemini-3.1-flash-lite-image", get: "uses your Gemini key (paid tier)" },
   cloudflare: { name: "Cloudflare FLUX (free)", keyField: null, modelField: "cfImageModel", def: "@cf/black-forest-labs/flux-1-schnell", get: "runs in your relay, free daily allowance" },
 };
@@ -46,7 +46,7 @@ async function genOpenAI(name) {
   const s = store.settings();
   const res = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + s.openaiKey },
-    body: JSON.stringify({ model: s.openaiImageModel || "gpt-image-1-mini", prompt: stylePrompt(name, true), size: "1024x1024", quality: "low", background: "transparent", output_format: "png", n: 1 }),
+    body: JSON.stringify({ model: openaiModel(s.openaiImageModel), prompt: stylePrompt(name, true), size: "1024x1024", quality: "low", background: "transparent", output_format: "png", n: 1 }),
   });
   if (!res.ok) throw Object.assign(new Error("openai " + res.status), { status: res.status });
   const j = await res.json();
@@ -79,6 +79,9 @@ async function genCloudflare(name) {
   const img = await loadImage("data:image/jpeg;base64," + j.image);
   return { canvas: toCanvas(img), transparent: false };
 }
+// gpt-image-1, -1-mini, -1.5 and chatgpt-image-latest were retired on 1 Dec 2026 → use the current transparent-capable model.
+function openaiModel(m) { return !m || /^(gpt-image-1(\b|-|\.)|chatgpt-image|dall-e)/.test(m) ? "gpt-image-2.6-flare" : m; }
+
 const GEN = { openai: genOpenAI, gemini: genGemini, cloudflare: genCloudflare };
 
 // ---- queue ----

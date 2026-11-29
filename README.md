@@ -12,7 +12,7 @@ Open https://jayabalanvinothkumar.github.io/FuelTrack/ in Safari → Share → A
 ## AI services (all optional)
 - **Companion:** Gemini (free key), plus Groq/Mistral via the relay, OpenRouter, and Claude. They're tried in order. Without any of them, the on-device companion still logs simple sentences.
 - **Dish photos:**
-  - OpenAI `gpt-image-1-mini`: transparent cut-outs, about 1 cent per dish, each dish generated once.
+  - OpenAI `gpt-image-2.6-flare`: transparent cut-outs, about 2 cents per dish, each dish generated once.
   - Cloudflare FLUX via the relay: free daily allowance, cut out on the phone.
   - Without either, the dish is shown as a large emoji.
 - **Setup:** add your keys in Settings or with `fueltrack-keys.txt` (never upload that file anywhere public). For the relay, see `RELAY-SETUP.md`.

@@ -57,7 +57,7 @@ export const DEFAULT_SETTINGS = {
   groqKey: "", groqModel: "qwen/qwen3.6-27b",
   mistralKey: "", mistralModel: "mistral-small-latest",
   cfModel: "@cf/meta/llama-4-scout-17b-16e-instruct",
-  openaiKey: "", openaiImageModel: "gpt-image-1-mini",
+  openaiKey: "", openaiImageModel: "gpt-image-2.6-flare",
   geminiImageModel: "gemini-3.1-flash-lite-image",
   cfImageModel: "@cf/black-forest-labs/flux-1-schnell",
   imageChain: null,

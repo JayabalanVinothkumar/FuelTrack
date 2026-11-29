@@ -48,7 +48,7 @@ The v3 worker adds a `/image` route that draws the studio-style dish photos with
 
 If you set up the relay before v3: open the Worker → **Edit code** → paste the new `relay/worker.js` → **Deploy**. Nothing else changes.
 
-For photos with a truly transparent background, add an OpenAI key (`openai_key` in the keys file). It uses `gpt-image-1-mini` at about 1 cent per dish, and each dish is only drawn once.
+For photos with a truly transparent background, add an OpenAI key (`openai_key` in the keys file). It uses `gpt-image-2.6-flare` at about 2 cents per dish, and each dish is only drawn once.
 
 ## Notes
 - The Cloudflare dashboard changes its menus from time to time. If a label above doesn't match exactly, look for the closest one (Bindings / Variables and Secrets).
