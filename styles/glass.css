@@ -1,0 +1,26 @@
+/* Liquid glass: blurred, saturated backdrop + specular edge + soft inner light + moving caustic sheen. */
+.glass {
+  position: relative; isolation: isolate;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: var(--glass-shadow);
+  border-radius: 999px;
+}
+.glass::before { /* specular rim: brighter on top-left, fading around */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: -1;
+  background: linear-gradient(135deg, var(--glass-edge), rgba(255,255,255,.08) 38%, rgba(255,255,255,0) 60%, rgba(255,255,255,.35));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.glass::after { /* caustic sheen that follows --mx/--my (pointer or tilt) */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; mix-blend-mode: soft-light;
+  background: radial-gradient(120px 60px at var(--mx, 30%) var(--my, 0%), rgba(255,255,255,.75), rgba(255,255,255,0) 70%);
+  opacity: .8;
+}
+.glass.card { border-radius: var(--r-lg); }
+.glass-btn { width: 44px; height: 44px; display: grid; place-items: center; flex: none; will-change: transform; }
+.glass-btn .icon { width: 21px; height: 21px; }
+
+@media (prefers-color-scheme: dark) { .glass::after { opacity: .22; } }
+.glass.card::after { background: radial-gradient(220px 90px at var(--mx, 30%) 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); }

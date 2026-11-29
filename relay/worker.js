@@ -5,6 +5,7 @@
 //   POST /v1/openrouter/chat/completions-> OpenRouter (optional)
 //   POST /cfai                          -> Cloudflare Workers AI vision model (no key needed)
 //   GET  /off/<barcode>                 -> Open Food Facts product lookup
+//   POST /image                         -> Cloudflare Workers AI image (FLUX) for dish photos, returns {image: base64}
 //   GET  /ping                          -> health check
 //   GET  /agree?key=<password>          -> one-time acceptance of Meta's Llama licence (needed by the Llama vision model)
 // This file contains no secrets. Your relay password goes in the Worker's secret RELAY_KEY.
@@ -71,6 +72,23 @@ export default {
       } catch (e) {
         const msg = String(e?.message || e);
         if (/agree/i.test(msg)) return json({ error: "Open <your relay URL>/agree?key=<password> once to accept Meta's Llama licence" }, 403);
+        return json({ error: msg }, /limit|quota|neuron|429|capacity/i.test(msg) ? 429 : 502);
+      }
+    }
+
+    // Dish photos: FLUX on Workers AI (free daily allowance). The app cuts the dish out of the white background.
+    if (path === "/image" && req.method === "POST") {
+      if (!env.AI) return json({ error: "Workers AI binding 'AI' is missing" }, 500);
+      const { prompt = "", model = "@cf/black-forest-labs/flux-1-schnell" } = await req.json();
+      try {
+        const out = await env.AI.run(model, { prompt: prompt.slice(0, 2000), steps: 6, seed: Math.floor(Math.random() * 1e6) });
+        if (out?.image) return json({ image: out.image });
+        // some models stream raw bytes
+        const buf = await new Response(out).arrayBuffer();
+        let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+        return json({ image: btoa(s) });
+      } catch (e) {
+        const msg = String(e?.message || e);
         return json({ error: msg }, /limit|quota|neuron|429|capacity/i.test(msg) ? 429 : 502);
       }
     }

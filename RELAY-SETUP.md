@@ -34,13 +34,21 @@ It should answer `{"ok":true,...}`.
 - **Mistral:** console.mistral.ai → choose the free **Experiment** plan (phone verification) → API keys.
 
 ## 6. Connect the app
-In FuelTrack, open **More → 🛰 Relay**:
+In FuelTrack (v3 "Studio"), open **Settings** (tap the calorie ring → Settings) → **Relay**.
+In the classic app (`/classic/`) it is **More → 🛰 Relay**:
 - **Relay URL:** `https://fueltrack-relay.<your-subdomain>.workers.dev`
 - **Relay password:** your `RELAY_KEY`
 
 Tap **Test relay**. It should say "✅ Relay works · Cloudflare AI ready".
 
 Then add the Groq and Mistral keys, either under **More → Food recognition AI** (tap each service) or all at once with your keys file (**More → 🔑 Keys file**).
+
+## 7. Free dish photos (new in v3)
+The v3 worker adds a `/image` route that draws the studio-style dish photos with Cloudflare's free **FLUX.1 schnell** model (same AI binding as step 2, about 10,000 free "neurons" a day, roughly 80–100 photos).
+
+If you set up the relay before v3: open the Worker → **Edit code** → paste the new `relay/worker.js` → **Deploy**. Nothing else changes.
+
+For photos with a truly transparent background, add an OpenAI key (`openai_key` in the keys file). It uses `gpt-image-1-mini` at about 1 cent per dish, and each dish is only drawn once.
 
 ## Notes
 - The Cloudflare dashboard changes its menus from time to time. If a label above doesn't match exactly, look for the closest one (Bindings / Variables and Secrets).
