@@ -2,7 +2,7 @@
 import * as store from "./core/store.js";
 import { on, emit } from "./core/bus.js";
 import { uid, today, sleep, r0, clamp } from "./core/util.js";
-import { migrateFromClassic } from "./core/migrate.js";
+import { migrateFromClassic, migrateExtrasFromClassic } from "./core/migrate.js";
 import { h, toast, liveGlass } from "./ui/dom.js";
 import { createBackdrop } from "./gl/backdrop.js";
 import { createLens } from "./gl/lens.js";
@@ -14,13 +14,18 @@ import { flock } from "./ui/transition.js";
 import { openEditor } from "./ui/editor.js";
 import { openSettings } from "./ui/settings.js";
 import { openScanner } from "./ui/scanner.js";
+import { openDay } from "./ui/today.js";
+import { openAddMenu } from "./ui/addmenu.js";
+import { openPortion } from "./ui/food.js";
+import { openPhoto } from "./ui/photo.js";
+import { energy } from "./core/life.js";
 import * as agent from "./ai/agent.js";
-import { makeEntry, dayPayload } from "./ai/tools.js";
 import { ensureImage } from "./ai/images.js";
 
 async function boot() {
   await store.init();
   const imported = await migrateFromClassic().catch(() => 0);
+  await migrateExtrasFromClassic().catch(() => 0);
 
   const app = document.getElementById("app");
   const backdrop = createBackdrop(document.getElementById("backdrop"));
@@ -90,13 +95,13 @@ async function boot() {
   });
   const header = createHeader(threadLayer, {
     onGrid: () => toGrid({ x: 34, y: 40 }),
-    onSettings: () => openSettings(),
+    onGauge: () => openDay(threads.date, { onSettings: openSettings, onOpenEntry: (id) => focusEntry(id) }),
     onToday: () => { if (threads.date !== today()) threads.setDate(today(), 1); },
   });
   const composer = createComposer(threadLayer, {
     onSend: (payload) => send(payload, threads.date),
     onStop: () => agent.stop(threads.date),
-    onScan: () => openScanner({ onProduct: (food) => logScanned(food, threads.date) }),
+    onPlus: () => openAddMenu(threads.date, { onScan: scan, onPhoto: () => composer.pickPhoto() }),
   });
   const grid = createGrid(gridLayer, {
     onOpen: (id, date, t) => { const r = t.getBoundingClientRect(); toThread(id, date, { x: r.left + r.width / 2, y: r.top + r.height / 2 }); },
@@ -113,20 +118,17 @@ async function boot() {
   }
   on("agent:state", ({ date, busy }) => { if (date === threads.date) composer.setBusy(busy); });
 
-  async function logScanned(food, date) {
-    store.addMessage({ id: "m" + uid(), date, role: "user", text: "📦 " + food.name, ts: Date.now() });
-    const msg = store.addMessage({ id: "m" + uid(), date, role: "assistant", text: "", entryIds: [], ts: Date.now() + 1, streaming: true });
-    const e = store.addEntry(makeEntry({ name: food.name, food_id: food.id, amount: food.servingG, unit: food.unit }, { date, msgId: msg.id, source: "barcode" }));
-    store.updateMessage(msg.id, { entryIds: [e.id] }, false);
-    ensureImage(e.dish, e.name);
-    const left = dayPayload(date).kcal_left;
-    const reply = `Scanned and logged one ${food.serving.toLowerCase()} — ${r0(e.kcal)} kcal, from the label. ${left >= 0 ? `${left.toLocaleString()} kcal left today.` : `${Math.abs(left).toLocaleString()} over today.`} Tap the card if you had a different amount.`;
-    for (const w of reply.match(/\S+\s*/g)) { msg.text += w; emit("stream", { id: msg.id, delta: w }); await sleep(30); }
-    store.updateMessage(msg.id, { streaming: false }, true);
+  function scan() { const d = threads.date; openScanner({ onProduct: (food) => openPortion(food, { date: d }) }); }
+  function focusEntry(id) {
+    const c = threads.scrollToEntry(id); if (!c) return;
+    c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
   }
+  // tap a photo you sent → full view + save to Photos
+  threadLayer.addEventListener("click", (e) => { const img = e.target.closest(".msg.user .photo"); if (!img) return;
+    const m = store.messages(threads.date).find((x) => x.id === img.closest(".msg").dataset.id); openPhoto(m?.imageData || img.src, m?.text || "meal"); });
 
   // ---------- ambience ----------
-  function warm() { const t = store.totals(threads.date), g = store.goals(); backdrop.setWarmth(t.kcal / g.kcal); }
+  function warm() { const en = energy(threads.date); backdrop.setWarmth(en.food / Math.max(1, en.budget)); }
   on("entries", warm); warm();
 
   if (imported) toast(`Brought over ${imported} meals from FuelTrack classic ✨`, 3200);
@@ -142,7 +144,7 @@ async function boot() {
   }, 1500);
 
   // dev/test hooks
-  window.__ft = { store, agent, threads, grid, toGrid, toThread, emit, openEditor, openSettings };
+  window.__ft = { store, agent, threads, grid, toGrid, toThread, emit, openEditor, openSettings, openDay, openAddMenu };
 }
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !location.search.includes("nosw")) {

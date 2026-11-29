@@ -5,7 +5,12 @@ import * as store from "../core/store.js";
 import { PROVIDERS, chain, setChain, status, clearCooldowns } from "../ai/providers.js";
 import { IMAGE_GENERATORS, imageChain } from "../ai/images.js";
 import { applyKeysText } from "../core/keys.js";
+import { openGoals } from "./body.js";
+import { openMyFoods } from "./food.js";
+import { openSavedMeals } from "./meals.js";
+import { myFoods, savedMeals, macroPct, profile } from "../core/life.js";
 
+const link = (t, d, fn) => h("button", { class: "row", onclick: () => { document.activeElement?.blur?.(); fn(); } }, h("div", { class: "grow" }, h("div", { class: "t" }, t), h("div", { class: "d" }, d)), h("span", { class: "chev" }, "›"));
 const sw = (on, onToggle) => { const b = h("button", { class: "switch" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false" }); b.onclick = (e) => { e.stopPropagation(); b.classList.toggle("on"); onToggle(b.classList.contains("on")); }; return b; };
 
 export function openSettings() {
@@ -48,8 +53,11 @@ export function openSettings() {
     body.append(
       h("h2", {}, "Settings"),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "You")), h("div", { class: "list" }, field("Your name (the companion uses it)", "name", "text", "e.g. VJ"))),
-      h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Daily goals")),
-        h("div", { class: "list" }, goal("Calories", "kcal", "kcal"), goal("Protein", "p", "g"), goal("Carbs", "c", "g"), goal("Fat", "f", "g"))),
+      h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Goals & food")),
+        h("div", { class: "list" },
+          link("Goals", `${g.kcal.toLocaleString()} kcal · P ${g.p} g · C ${g.c} g · F ${g.f} g · ${g.water || 8} glasses${profile() ? "" : " · set up your profile"}`, openGoals),
+          link("My foods", `${myFoods().length} foods from labels & scans`, openMyFoods),
+          link("Saved meals", `${savedMeals().length} saved`, () => openSavedMeals({})))),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Companion AI"), h("span", { class: "d" }, "tried top to bottom")), aiList,
         h("p", { class: "muted", style: { margin: "6px 4px 0" } }, "If one is busy or out of free quota, the next one answers. With none available, the on-device companion still logs simple sentences.")),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Dish photos")), imgList,
@@ -59,8 +67,9 @@ export function openSettings() {
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Keys file")), keysBox,
         h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => file.click() }, "Load file"), h("button", { class: "btn primary", onclick: () => apply(keysBox.value) }, "Apply pasted")), file),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Data")),
-        h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportBackup }, "Export backup"), h("a", { class: "btn", href: "classic/", style: { textDecoration: "none", color: "inherit" } }, "Classic app"))),
-      h("p", { class: "muted", style: { textAlign: "center", marginTop: "18px" } }, "FuelTrack Studio 3.0 · your data stays on this phone"),
+        h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportBackup }, "Export backup"), h("a", { class: "btn", href: "classic/", style: { textDecoration: "none", color: "inherit" } }, "Classic app"),
+          h("button", { class: "btn danger wide", onclick: resetAll }, "Reset all data…"))),
+      h("p", { class: "muted", style: { textAlign: "center", marginTop: "18px" } }, "FuelTrack Studio 3.1 · your data stays on this phone"),
     );
   });
 }
@@ -82,4 +91,16 @@ async function exportBackup() {
   const file = new File([JSON.stringify(data)], `fueltrack-studio-${new Date().toISOString().slice(0, 10)}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
   const a = h("a", { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
+}
+
+function resetAll() {
+  openSheet((body, sheet) => body.append(h("h2", {}, "Reset everything?"),
+    h("p", { class: "muted" }, "Deletes your diary, chats, dish photos, goals and keys on this phone. Export a backup first if you might want it back."),
+    h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => sheet.close() }, "Cancel"),
+      h("button", { class: "btn danger", onclick: async () => {
+        try { localStorage.setItem("ftNoClassicImport", "1"); } catch {}
+        const r = indexedDB.deleteDatabase("fueltrack-studio");
+        r.onblocked = r.onsuccess = r.onerror = () => location.reload();
+        setTimeout(() => location.reload(), 1500);
+      } }, "Delete everything"))));
 }

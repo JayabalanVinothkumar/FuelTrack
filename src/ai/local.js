@@ -4,6 +4,7 @@ import { searchFoods } from "../data/foods.js";
 import { runTool, customFoods, dayPayload, frequentFoods } from "./tools.js";
 import * as store from "../core/store.js";
 import { MEALS, sleep, r0, addDays } from "../core/util.js";
+import { findExercise } from "../core/life.js";
 
 const NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, couple: 2, few: 3 };
 const UNIT_RE = /^(\d+(?:[.,]\d+)?)\s*(g|gm|gms|grams?|kg|ml|l|litre|liter)\b/i;
@@ -41,6 +42,29 @@ export async function localReply(userMsg, ctx, append, note = {}) {
 
   if (userMsg.imageData && !text) {
     return stream(`${prefix}I can't look at photos ${note.offline ? "while you're offline" : "without an AI service set up"}, but tell me what's on the plate and I'll log it.`, append);
+  }
+  // water: "2 glasses of water", "drank water", "1 litre water"
+  if (/\bwater\b/.test(lower) && !/(coconut|rice|melon)/.test(lower)) {
+    const l = lower.match(/(\d+(?:[.,]\d+)?)\s*(l|litre|liter|liters|litres)\b/), ml = lower.match(/(\d+)\s*ml\b/);
+    const n = l ? Math.round((parseFloat(l[1].replace(",", ".")) * 1000) / 250) : ml ? Math.max(1, Math.round(+ml[1] / 250)) : (NUM_WORDS[(lower.match(/\b(a|an|one|two|three|four|five|six)\b/) || [])[1]] || +((lower.match(/(\d+)/) || [])[1]) || 1);
+    const r = await runTool("log_water", { glasses: n }, ctx);
+    return stream(r.water_glasses >= r.goal ? `${r.water_glasses} glasses — water goal done for today! 💧` : `Added ${n} ${n === 1 ? "glass" : "glasses"} of water — ${r.water_glasses} of ${r.goal} today.`, append);
+  }
+  // weight: "weight 72.4", "I'm 72 kg", "weighed 71.8kg"
+  const wm = lower.match(/(?:weigh(?:t|ed)?|i'?m|i am)\D{0,12}(\d{2,3}(?:[.,]\d)?)\s*(?:kg|kilo)/) || lower.match(/^weight\s*(\d{2,3}(?:[.,]\d)?)/);
+  if (wm) {
+    const r = await runTool("log_weight", { kg: parseFloat(wm[1].replace(",", ".")) }, ctx);
+    if (r.error) return stream(r.error, append);
+    const prev = r.previous ? ` (${r.saved_kg - r.previous.kg > 0 ? "+" : ""}${Math.round((r.saved_kg - r.previous.kg) * 10) / 10} kg since ${r.previous.d})` : "";
+    return stream(`Saved ${r.saved_kg} kg${prev}.`, append);
+  }
+  // exercise: "walked 30 min", "1 hour cricket", "gym 45 minutes"
+  const em = lower.match(/(\d+(?:[.,]\d+)?)\s*(min|mins|minutes|hr|hrs|hour|hours|h)\b/) || (/\b(an|one) hour\b/.test(lower) ? ["", "1", "hour"] : null);
+  if (em && findExercise(lower)) {
+    const min = Math.round(parseFloat(String(em[1]).replace(",", ".")) * (/^h/.test(em[2]) ? 60 : 1));
+    const kc = lower.match(/(\d+)\s*(kcal|cal|calories)/);
+    const r = await runTool("log_exercise", { activity: lower, minutes: min, kcal: kc ? +kc[1] : undefined }, ctx);
+    return stream(`Nice — ${r.logged.name.toLowerCase()} for ${r.logged.minutes} min, about ${r.logged.kcal} kcal burned. ${r.day.kcal_left >= 0 ? `${r.day.kcal_left.toLocaleString()} kcal left today.` : `${Math.abs(r.day.kcal_left).toLocaleString()} kcal over today.`}`, append);
   }
   // remove / undo
   if (/^(undo|delete|remove)\b/.test(lower)) {

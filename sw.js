@@ -1,15 +1,16 @@
 // Offline cache for FuelTrack Studio. Bump VERSION on every release.
-const VERSION = "studio-3.0.2";
+const VERSION = "studio-3.1.0";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
-  "./styles/tokens.css", "./styles/base.css", "./styles/glass.css", "./styles/thread.css", "./styles/grid.css", "./styles/sheet.css",
+  "./styles/tokens.css", "./styles/base.css", "./styles/glass.css", "./styles/thread.css", "./styles/grid.css", "./styles/sheet.css", "./styles/panels.css",
   "./src/main.js",
-  "./src/core/store.js", "./src/core/bus.js", "./src/core/util.js", "./src/core/spring.js", "./src/core/gestures.js", "./src/core/migrate.js", "./src/core/keys.js",
+  "./src/core/store.js", "./src/core/bus.js", "./src/core/util.js", "./src/core/spring.js", "./src/core/gestures.js", "./src/core/migrate.js", "./src/core/keys.js", "./src/core/life.js",
   "./src/data/foods.js",
   "./src/ai/providers.js", "./src/ai/tools.js", "./src/ai/agent.js", "./src/ai/local.js", "./src/ai/images.js", "./src/ai/matte.js",
   "./src/gl/gl.js", "./src/gl/backdrop.js", "./src/gl/fx.js", "./src/gl/lens.js",
   "./src/ui/dom.js", "./src/ui/tile.js", "./src/ui/cards.js", "./src/ui/thread.js", "./src/ui/header.js", "./src/ui/composer.js",
   "./src/ui/grid.js", "./src/ui/transition.js", "./src/ui/sheet.js", "./src/ui/editor.js", "./src/ui/settings.js", "./src/ui/scanner.js",
+  "./src/ui/log.js", "./src/ui/charts.js", "./src/ui/food.js", "./src/ui/meals.js", "./src/ui/body.js", "./src/ui/progress.js", "./src/ui/today.js", "./src/ui/addmenu.js", "./src/ui/photo.js",
   "./vendor/zxing.min.js", "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
 ];
 

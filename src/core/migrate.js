@@ -20,7 +20,7 @@ function readClassic() {
 }
 
 export async function migrateFromClassic() {
-  if (store.kv.get("migratedClassic")) return 0;
+  if (store.kv.get("migratedClassic") || localStorage.getItem("ftNoClassicImport")) return 0;
   const S = await readClassic();
   store.kv.set("migratedClassic", true);
   if (!S) return 0;
@@ -49,5 +49,29 @@ export async function migrateFromClassic() {
     });
     store.addMessage({ id: msgId, date, role: "assistant", text: `Brought over from FuelTrack classic: ${food.length} ${food.length === 1 ? "item" : "items"} for this day.`, entryIds: ids, ts: new Date(date + "T08:00").getTime() - 1000 });
   }
+  return n;
+}
+
+/** Second pass (v3.1): bring over everything besides food — water, exercise, notes, weights, profile, saved meals. */
+export async function migrateExtrasFromClassic() {
+  if (store.kv.get("migratedClassic2") || localStorage.getItem("ftNoClassicImport")) return 0;
+  const S = await readClassic();
+  store.kv.set("migratedClassic2", true);
+  if (!S) return 0;
+  let n = 0;
+  for (const [date, day] of Object.entries(S.days || {})) {
+    const cur = store.kv.get("day:" + date, {});
+    const ex = (day.ex || []).filter((e) => e && e.kcal).map((e) => ({ id: "x" + uid(), name: e.name || "Exercise", min: +e.min || 0, kcal: +e.kcal || 0 }));
+    if (!(day.water || ex.length || day.notes)) continue;
+    store.kv.set("day:" + date, { water: Math.max(cur.water || 0, +day.water || 0), ex: [...(cur.ex || []), ...ex], notes: cur.notes || day.notes || "" });
+    n++;
+  }
+  if (Array.isArray(S.weights) && S.weights.length && !store.kv.get("weights", []).length) { store.kv.set("weights", S.weights.filter((w) => w && w.kg).map((w) => ({ d: w.d, kg: +w.kg }))); n++; }
+  if (S.profile && !store.kv.get("profile")) { store.kv.set("profile", S.profile); n++; }
+  if (Array.isArray(S.saved) && S.saved.length && !store.kv.get("savedMeals", []).length) {
+    store.kv.set("savedMeals", S.saved.map((m) => ({ id: m.id || "s" + uid(), name: m.name, items: (m.items || []).map((x) => ({ name: x.name, foodId: x.foodId || null, amount: x.grams || 0, unit: x.unit || "g", kcal: +x.kcal || 0, p: +x.p || 0, c: +x.c || 0, f: +x.f || 0, dish: dishKey(x.name) })) })));
+    n++;
+  }
+  if (S.goals?.water && !store.goals().water) store.kv.set("goals", { ...store.goals(), water: S.goals.water });
   return n;
 }

@@ -2,16 +2,16 @@
 import { h, icon } from "./dom.js";
 import { pressable } from "../core/spring.js";
 
-export function createComposer(root, { onSend, onStop, onScan }) {
+export function createComposer(root, { onSend, onStop, onPlus }) {
   const ta = h("textarea", { rows: 1, placeholder: "What did you eat?", enterkeyhint: "send", "aria-label": "Message" });
   const file = h("input", { type: "file", accept: "image/*", class: "hidden" });
   const cam = h("button", { class: "cbtn attach", "aria-label": "Photo of your plate", onclick: () => file.click() }, icon("camera"));
-  const scan = h("button", { class: "cbtn", "aria-label": "Scan a barcode", onclick: () => onScan() }, icon("barcode"));
+  const plus = h("button", { class: "cbtn", "aria-label": "Add food, water, exercise…", onclick: () => onPlus() }, icon("plus"));
   const send = h("button", { class: "send", "aria-label": "Send", disabled: true }, icon("up"));
-  const bar = h("div", { class: "composer glass" }, cam, scan, ta, send, file);
+  const bar = h("div", { class: "composer glass" }, plus, cam, ta, send, file);
   const wrap = h("div", { class: "composer-wrap" }, bar);
   root.append(wrap);
-  [cam, scan, send].forEach((b) => pressable(b, { scale: 0.86 }));
+  [cam, plus, send].forEach((b) => pressable(b, { scale: 0.86 }));
 
   let photo = null, busy = false, preview = null;
   const sync = () => {
@@ -51,6 +51,7 @@ export function createComposer(root, { onSend, onStop, onScan }) {
   return {
     setBusy(b) { busy = b; sync(); },
     fill(text) { ta.value = text; sync(); ta.focus(); },
+    pickPhoto() { file.click(); },
     el: wrap,
   };
 }

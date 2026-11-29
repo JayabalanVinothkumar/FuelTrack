@@ -5,11 +5,11 @@ import { cloneTile } from "./tile.js";
 
 let current = null;
 
-export function openSheet(build, { heroFrom = null, onClose } = {}) {
+export function openSheet(build, { heroFrom = null, onClose, tall = false } = {}) {
   current?.close(true);
   const scrim = h("div", { class: "scrim" });
   const body = h("div", { class: "sbody" });
-  const sheet = h("div", { class: "sheet", role: "dialog" }, h("div", { class: "grab" }), body);
+  const sheet = h("div", { class: "sheet" + (tall ? " tall" : ""), role: "dialog" }, h("div", { class: "grab" }), body);
   document.body.append(scrim, sheet);
   const api = { close, body, sheet };
   build(body, api);
@@ -42,7 +42,7 @@ export function openSheet(build, { heroFrom = null, onClose } = {}) {
   let startY = null, lastY = 0, lastT = 0, v = 0;
   sheet.addEventListener("pointerdown", (e) => {
     if (body.scrollTop > 0 && !e.target.closest(".grab")) return;
-    if (e.target.closest("input,textarea,button,.seg,.stepper")) return;
+    if (e.target.closest("input,textarea,select,button,.seg,.stepper,.catchips,.drops")) return;
     startY = e.clientY; lastY = e.clientY; lastT = performance.now(); v = 0; anim?.stop();
   });
   addEventListener("pointermove", move, { passive: true });

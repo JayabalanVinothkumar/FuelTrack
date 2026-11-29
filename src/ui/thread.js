@@ -14,6 +14,7 @@ const TOOL_LABEL = {
   search_foods: (a) => `Looking up ${String(a.query || "food").toLowerCase()}`,
   log_food: (a) => `Logging ${(a.items || []).length || ""} ${(a.items || []).length === 1 ? "item" : "items"}`.replace("  ", " "),
   update_entry: () => "Updating", delete_entry: () => "Removing", get_day: () => "Checking today", get_history: () => "Looking back",
+  log_water: () => "Adding water", log_exercise: (a) => `Logging ${String(a.activity || "exercise").toLowerCase()}`, log_weight: () => "Saving weight",
 };
 
 export function createThreads(root, { onDateChange, onOpenEntry, onSuggest, pinch = {} }) {

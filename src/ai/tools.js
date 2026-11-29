@@ -3,6 +3,7 @@
 import * as store from "../core/store.js";
 import { searchFoods, foodById, dishKey, scale, isLiquidName } from "../data/foods.js";
 import { uid, r0, r1, addDays, MEALS, mealFor } from "../core/util.js";
+import * as life from "../core/life.js";
 
 export const TOOLS = [
   {
@@ -56,6 +57,21 @@ export const TOOLS = [
     description: "Look back over past days: daily totals and the user's most frequent foods, or past entries matching a query (e.g. 'what did I have last Sunday', 'my usual breakfast').",
     parameters: { type: "object", properties: { days: { type: "number", description: "How many days back (default 7, max 60)" }, query: { type: "string" } } },
   },
+  {
+    name: "log_water",
+    description: "Add glasses of water (250 ml each) to the day. Use a negative number to remove.",
+    parameters: { type: "object", properties: { glasses: { type: "number" } }, required: ["glasses"] },
+  },
+  {
+    name: "log_exercise",
+    description: "Log exercise. Burned calories are added to the day's budget. Give kcal only if the user stated it (e.g. from a watch); otherwise it is estimated from the activity, minutes and their weight.",
+    parameters: { type: "object", properties: { activity: { type: "string", description: "e.g. 'Walking (brisk)', 'cricket', 'gym'" }, minutes: { type: "number" }, kcal: { type: "number" } }, required: ["activity", "minutes"] },
+  },
+  {
+    name: "log_weight",
+    description: "Record the user's body weight in kg (for today unless a date is given).",
+    parameters: { type: "object", properties: { kg: { type: "number" }, date: { type: "string", description: "YYYY-MM-DD" } }, required: ["kg"] },
+  },
 ];
 
 export function customFoods() { return store.kv.get("customFoods", []); }
@@ -67,12 +83,14 @@ function entryPayload(e) {
   return { entry_id: e.id, name: e.name, meal: e.meal, amount: r0(e.amount), unit: e.unit, kcal: r0(e.kcal), protein: r1(e.p), carbs: r1(e.c), fat: r1(e.f) };
 }
 export function dayPayload(date) {
-  const t = store.totals(date), g = store.goals();
+  const t = store.totals(date), g = store.goals(), info = life.dayInfo(date), en = life.energy(date);
   return {
     date, entries: store.entries(date).map(entryPayload),
     totals: { kcal: r0(t.kcal), protein: r0(t.p), carbs: r0(t.c), fat: r0(t.f) },
-    goals: { kcal: g.kcal, protein: g.p, carbs: g.c, fat: g.f },
-    kcal_left: r0(g.kcal - t.kcal),
+    goals: { kcal: g.kcal, protein: g.p, carbs: g.c, fat: g.f, water_glasses: g.water || 8 },
+    exercise: info.ex.map((e) => ({ name: e.name, minutes: e.min, kcal: r0(e.kcal) })), exercise_kcal: r0(en.exercise),
+    water_glasses: info.water, weight_kg: life.currentWeight(),
+    kcal_left: r0(en.left),
   };
 }
 export function frequentFoods(days = 30, n = 12) {
@@ -145,6 +163,24 @@ export async function runTool(name, args, ctx) {
     case "delete_entry": {
       const e = store.deleteEntry(args.entry_id);
       return e ? { deleted: e.name, day: dayPayload(e.date) } : { error: "No entry with that id." };
+    }
+    case "log_water": {
+      life.addWater(date, Math.round(+args.glasses || 1));
+      const w = life.dayInfo(date).water;
+      return { water_glasses: w, goal: store.goals().water || 8 };
+    }
+    case "log_exercise": {
+      const m = life.findExercise(args.activity) || life.EXERCISES.find((e) => e[0].toLowerCase() === String(args.activity).toLowerCase());
+      const min = Math.max(0, +args.minutes || 0);
+      const kcal = +args.kcal > 0 ? +args.kcal : life.exerciseKcal(m ? m[1] : 4, min);
+      const ex = life.addExercise(date, { name: m ? m[0] : String(args.activity || "Exercise"), min, kcal });
+      return { logged: { name: ex.name, minutes: ex.min, kcal: ex.kcal }, day: dayPayload(date) };
+    }
+    case "log_weight": {
+      const kg = +args.kg; if (!(kg > 20 && kg < 400)) return { error: "That weight looks off — ask the user to confirm (kg)." };
+      life.logWeight(kg, args.date || date);
+      const all = life.weights();
+      return { saved_kg: r1(kg), previous: all.length > 1 ? all[all.length - 2] : null, target_kg: life.profile()?.targetWeight ?? null };
     }
     case "get_day":
       return dayPayload(args.date || date);

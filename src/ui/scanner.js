@@ -18,6 +18,8 @@ function reader(Z) {
 }
 function decode(Z, r, cv) { try { return r.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText(); } catch { return null; } finally { try { r.reset(); } catch {} } }
 
+import { openMyFood } from "./food.js";
+
 export function openScanner({ onProduct }) {
   openSheet(async (body, sheet) => {
     const video = h("video", { playsinline: true, muted: true, autoplay: true });
@@ -32,7 +34,10 @@ export function openScanner({ onProduct }) {
       if (!code || code.length < 6) return;
       status.textContent = "Looking up " + code + "…";
       try { const p = await lookup(code); stopCam(); sheet.close(); onProduct(p, code); }
-      catch (e) { status.textContent = e.message; }
+      catch (e) {
+        status.textContent = e.message;
+        if (e.missing) status.append(h("br"), h("button", { class: "link", onclick: () => { stopCam(); sheet.close(); setTimeout(() => openMyFood({ barcode: code, why: "Not in Open Food Facts yet.", after: (f) => onProduct(f, code) }), 260); } }, "Enter it from the label →"));
+      }
     }
     let Z;
     try { Z = await loadZXing(); } catch (e) { status.textContent = e.message; return; }
@@ -80,7 +85,7 @@ async function lookup(code) {
   if (!j) throw new Error("Couldn't reach Open Food Facts.");
   const p = j.product, n = p?.nutriments || {};
   let kcal = n["energy-kcal_100g"]; if (kcal == null && n.energy_100g != null) kcal = n.energy_100g / 4.184;
-  if (!p || kcal == null) throw new Error("This product isn't in Open Food Facts yet — tell the companion what it is instead.");
+  if (!p || kcal == null) throw Object.assign(new Error("This product isn't in Open Food Facts yet."), { missing: true });
   const unit = String(p.nutrition_data_per || "").includes("ml") || /^(ml|l|cl|dl)$/i.test(p.product_quantity_unit || "") ? "ml" : "g";
   const nm = (p.product_name || p.product_name_en || p.product_name_de || "Product").trim(), br = (p.brands || "").split(",")[0].trim();
   const sq = parseFloat(p.serving_quantity) || 0;
