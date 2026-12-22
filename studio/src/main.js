@@ -144,6 +144,9 @@ async function boot() {
   }, 1500);
 
   // dev/test hooks
+  // Opened from Plate with a question ("Ask Fuel about …") → put it in the composer.
+  const ask = new URLSearchParams(location.search).get("ask");
+  if (ask) setTimeout(() => composer.fill(ask), 400);
   window.__ft = { store, agent, threads, grid, toGrid, toThread, emit, openEditor, openSettings, openDay, openAddMenu };
 }
 

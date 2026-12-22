@@ -1,3 +1,12 @@
+# FuelTrack
+
+**v4 "Plate"**: one clean screen that answers *how much can I still eat today?* Rings for protein, carbs and fat
+around a plate with studio pictures of what you ate, a quick row of your five usual dishes, search across 280+ foods,
+and a week view. See `docs/PLATE.md`.
+
+Everything from v3 Studio (AI companion, photo and barcode logging, water, exercise, weight, progress, keys file)
+is at `/studio/`, opened from the search sheet. Same diary.
+
 # FuelTrack Studio
 
 A conversational calorie tracker for iPhone (home-screen web app, works offline).

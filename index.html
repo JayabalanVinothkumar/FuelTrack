@@ -1,31 +1,25 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="FuelTrack">
-<meta name="theme-color" content="#F4F1EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="icon" href="assets/icon-192.png">
+<meta name="theme-color" content="#F5F5F5">
 <title>FuelTrack</title>
-<link rel="stylesheet" href="styles/tokens.css">
-<link rel="stylesheet" href="styles/base.css">
-<link rel="stylesheet" href="styles/glass.css">
-<link rel="stylesheet" href="styles/thread.css">
-<link rel="stylesheet" href="styles/grid.css">
-<link rel="stylesheet" href="styles/sheet.css">
-<link rel="stylesheet" href="styles/panels.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="plate/plate.css">
+<link rel="preload" as="image" href="food/idli.webp">
 </head>
 <body>
-<canvas id="backdrop" aria-hidden="true"></canvas>
-<main id="app"></main>
-<div id="flyers" aria-hidden="true"></div>
-<canvas id="lens" aria-hidden="true"></canvas>
-<script type="module" src="src/main.js"></script>
+<main id="app" aria-label="FuelTrack"></main>
+<script type="module" src="plate/app.js"></script>
+<script>
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !location.search.includes("nosw"))
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
 </body>
 </html>

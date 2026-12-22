@@ -67,7 +67,7 @@ export function openSettings() {
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Keys file")), keysBox,
         h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => file.click() }, "Load file"), h("button", { class: "btn primary", onclick: () => apply(keysBox.value) }, "Apply pasted")), file),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Data")),
-        h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportBackup }, "Export backup"), h("a", { class: "btn", href: "classic/", style: { textDecoration: "none", color: "inherit" } }, "Classic app"),
+        h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportBackup }, "Export backup"), h("a", { class: "btn", href: "../classic/", style: { textDecoration: "none", color: "inherit" } }, "Classic app"),
           h("button", { class: "btn danger wide", onclick: resetAll }, "Reset all data…"))),
       h("p", { class: "muted", style: { textAlign: "center", marginTop: "18px" } }, "FuelTrack Studio 3.1 · your data stays on this phone"),
     );

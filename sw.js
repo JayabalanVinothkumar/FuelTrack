@@ -1,28 +1,54 @@
-// Offline cache for FuelTrack Studio. Bump VERSION on every release.
-const VERSION = "studio-3.1.1";
+// Offline cache for FuelTrack (Plate). Bump VERSION on every release.
+// Studio (/studio/) and the classic app (/classic/) have their own workers.
+const VERSION = "plate-1.0.0";
 const SHELL = [
-  "./", "./index.html", "./manifest.webmanifest",
-  "./styles/tokens.css", "./styles/base.css", "./styles/glass.css", "./styles/thread.css", "./styles/grid.css", "./styles/sheet.css", "./styles/panels.css",
-  "./src/main.js",
-  "./src/core/store.js", "./src/core/bus.js", "./src/core/util.js", "./src/core/spring.js", "./src/core/gestures.js", "./src/core/migrate.js", "./src/core/keys.js", "./src/core/life.js",
-  "./src/data/foods.js",
-  "./src/ai/providers.js", "./src/ai/tools.js", "./src/ai/agent.js", "./src/ai/local.js", "./src/ai/images.js", "./src/ai/matte.js",
-  "./src/gl/gl.js", "./src/gl/backdrop.js", "./src/gl/fx.js", "./src/gl/lens.js",
-  "./src/ui/dom.js", "./src/ui/tile.js", "./src/ui/cards.js", "./src/ui/thread.js", "./src/ui/header.js", "./src/ui/composer.js",
-  "./src/ui/grid.js", "./src/ui/transition.js", "./src/ui/sheet.js", "./src/ui/editor.js", "./src/ui/settings.js", "./src/ui/scanner.js",
-  "./src/ui/log.js", "./src/ui/charts.js", "./src/ui/food.js", "./src/ui/meals.js", "./src/ui/body.js", "./src/ui/progress.js", "./src/ui/today.js", "./src/ui/addmenu.js", "./src/ui/photo.js",
-  "./vendor/zxing.min.js", "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./plate/plate.css",
+  "./plate/app.js",
+  "./plate/foods.js",
+  "./plate/roll.js",
+  "./plate/demo.js",
+  "./icons/icon-180.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./studio/src/core/store.js",
+  "./studio/src/core/bus.js",
+  "./studio/src/core/util.js",
+  "./studio/src/core/migrate.js",
+  "./studio/src/data/foods.js",
+  "./food/banana.webp",
+  "./food/chapati.webp",
+  "./food/chicken-65.webp",
+  "./food/chicken-biryani.webp",
+  "./food/coconut-chutney.webp",
+  "./food/curd-rice.webp",
+  "./food/dal.webp",
+  "./food/filter-coffee.webp",
+  "./food/green-salad.webp",
+  "./food/idli.webp",
+  "./food/masala-dosa.webp",
+  "./food/medu-vada.webp",
+  "./food/milk-tea.webp",
+  "./food/rasam.webp",
+  "./food/sambar.webp",
+  "./food/upma.webp",
+  "./food/uttapam.webp",
 ];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+// remove old caches: earlier Plate versions and the Studio caches that used to live at the root
 self.addEventListener("activate", (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k.startsWith("studio-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && (k.startsWith("plate-") || k.startsWith("studio-"))).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return;     // APIs go straight to the network
-  if (url.pathname.includes("/classic/")) return;                                // the classic app has its own worker
-  if (e.request.mode === "navigate") {                                           // network-first for the page, so updates land
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  const base = new URL("./", self.registration.scope).pathname;
+  const rel = url.pathname.slice(base.length);
+  if (rel.startsWith("classic/") || (rel.startsWith("studio/") && !rel.startsWith("studio/src/"))) return;
+  if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put("./index.html", c)); return r; })
       .catch(() => caches.match("./index.html")));
     return;

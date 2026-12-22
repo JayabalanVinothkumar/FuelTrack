@@ -1,0 +1,25 @@
+# Plate (FuelTrack v4 main screen)
+
+Built from the "Plate" spec (10 screens, 402 × 874 pt design). It answers one question: how much can I still eat today?
+
+## Where things live
+- `/` → Plate (`index.html`, `plate/`, `food/`, `sw.js`). Day, add/change sheet, "Eaten today", search, week.
+- `/studio/` → FuelTrack Studio v3 (AI chat with Fuel, photo, barcode, water, exercise, weight, goals, progress, settings, keys file).
+  Reached from Plate's search: the "Fuel" row at the top, or "Ask Fuel instead" when nothing matches.
+- `/classic/` → the original v2 app.
+All three share the same diary on the phone (IndexedDB `fueltrack-studio`), so food logged anywhere shows everywhere.
+
+## Food pictures
+17 dishes from two ChatGPT sheets (`food-sheet-1/2`), cut out with rembg (isnet), pale bowl rims masked from a
+higher-contrast copy, each saved square at full size with the food filling 98.5 %. `food/*.png` = source, `*.webp` = served.
+Other foods show a generated FuelTrack photo if one exists, else their name. More sheets can be added the same way
+(`plate/foods.js` → `ART`).
+
+## Launch settings for testing
+- `?now=2026-12-22T09:41` sets the app's clock.
+- `?demo` uses a separate test diary (never the real one); `?demo=reset` puts it back to the starting data.
+- `?nosw` skips the service worker.
+
+## Differences from the spec (web app, not SwiftUI)
+- The home line, haptics (iOS Safari has no vibration API) and the system time wheel's exact look are up to iOS.
+- Foods are South Indian; goals and history are the user's own.

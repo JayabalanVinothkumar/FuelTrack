@@ -2,7 +2,8 @@
 // Every mutation emits a bus event so views can react.
 import { emit } from "./bus.js";
 
-const DB_NAME = "fueltrack-studio";
+// ?demo uses a separate diary so test data never touches the real one.
+const DB_NAME = new URLSearchParams(location.search).has("demo") ? "fueltrack-demo" : "fueltrack-studio";
 const DB_VERSION = 1;
 let db;
 const mem = { entries: new Map(), messages: new Map(), kv: new Map() };
