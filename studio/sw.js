@@ -1,5 +1,5 @@
 // Offline cache for FuelTrack Studio. Bump VERSION on every release.
-const VERSION = "fuel-studio-3.2.0";
+const VERSION = "fuel-studio-3.2.1";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./styles/tokens.css", "./styles/base.css", "./styles/glass.css", "./styles/thread.css", "./styles/grid.css", "./styles/sheet.css", "./styles/panels.css",

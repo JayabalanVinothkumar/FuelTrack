@@ -39,6 +39,7 @@ const ICON = {
   minus: '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
   clear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="fill"/><path d="M9 9l6 6M15 9l-6 6" class="x"/></svg>',
 };
 
@@ -93,18 +94,18 @@ function plateGroups(date) {
 // ---------- geometry (spec numbers) ----------
 function sheetTop(kind) {
   if (S.week) return H + 20;
-  if (kind === "search") return X(62);
+  if (kind === "search" || kind === "menu") return X(62);
   if (kind) return H - X(874 - 446);
   return H - X(874 - 690);
 }
 function cardHeight() {
   if (S.week) return X(722);
-  if (S.sheet && S.sheet !== "search") return X(312);
+  if (S.sheet && S.sheet !== "search" && S.sheet !== "menu") return X(312);
   return sheetTop(null) - X(16) - X(118);
 }
 function plateGeom() {
   if (S.week) { const w = weekGeom().find((d) => d.date === todayIso()); return { cx: X(w.x), cy: X(w.y), R: X(19), s: 19 / 150 }; }
-  if (S.sheet && S.sheet !== "search") return { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
+  if (S.sheet && S.sheet !== "search" && S.sheet !== "menu") return { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
   return { cx: X(201), cy: X(408), R: X(150), s: 1 };
 }
 /** picture size + offset from centre, as parts of the outer radius */
@@ -135,6 +136,7 @@ const sw = h("div", { class: "switch", role: "tablist" },
   h("i", { class: "thumb" }),
   h("button", { class: "t15", role: "tab", "aria-label": "Day", onclick: () => setWeek(false) }, "Day"),
   h("button", { class: "t15", role: "tab", "aria-label": "Week", onclick: () => setWeek(true) }, "Week"));
+const menuBtn = h("button", { class: "menubtn", "aria-label": "More: AI chat, photo, barcode, water, exercise, weight, progress, goals, settings", html: ICON.more, onclick: () => openMenu() });
 const card = h("div", { class: "card" });
 const bigEl = h("div", { class: "big t46" }), big = new Roll(bigEl);
 const sub = h("div", { class: "sub t15" });
@@ -200,9 +202,26 @@ const sCancel = h("button", { class: "cancel t17", onclick: () => closeSheet() }
 const results = h("div", { class: "rows results" });
 paneSearch.append(h("div", { class: "sfield" }, h("span", { class: "mag", html: ICON.search }), sIn, sClear), sCancel, results);
 
-sheet.append(grab, paneDay, paneEdit, paneList, paneSearch);
+const paneMenu = h("div", { class: "pane pmenu" });
+const MENU = [
+  ["Ask Fuel", "Chat with your AI companion: tell it what you ate", "studio/"],
+  ["Photo of a meal", "Fuel works out the calories from a picture", "studio/?open=photo"],
+  ["Scan a barcode", "Packaged food from Open Food Facts", "studio/?open=scan"],
+  ["Water", "Glasses today", "studio/?open=water"],
+  ["Exercise", "Calories burned add to your day", "studio/?open=exercise"],
+  ["Weight", "Log it and see the trend", "studio/?open=weight"],
+  ["Progress", "Charts for 7, 14 and 30 days", "studio/?open=progress"],
+  ["Goals", "Calories, protein, carbs, fat and water", "studio/?open=goals"],
+  ["Settings", "AI keys, keys file, relay, backup", "studio/?open=settings"],
+  ["FuelTrack classic", "The original app", "classic/"],
+];
+paneMenu.append(h("div", { class: "ltitle t20" }, "More"), closeBtn(),
+  h("div", { class: "rows" }, ...MENU.map(([t, d, href]) => h("a", { class: "row", href },
+    h("span", { class: "rt menu" }, h("span", { class: "t17 rn" }, t), h("span", { class: "t13 grey" }, d)),
+    h("span", { class: "rchev", html: ICON.chev })))));
+sheet.append(grab, paneDay, paneEdit, paneList, paneSearch, paneMenu);
 const fly = h("div", { class: "flylayer" });
-app.append(title, sw, card, sheet, fly);
+app.append(title, menuBtn, sw, card, sheet, fly);
 
 // ---------- picture helpers ----------
 const imgCache = new Map();
@@ -485,6 +504,9 @@ function drawList() {
   if (!ls.length) listRows.append(h("div", { class: "empty" }, h("div", { class: "t17" }, "Nothing eaten yet"), h("div", { class: "t15 grey" }, "Add a food to start the day.")));
 }
 
+// ---------- menu ----------
+function openMenu() { tap(); S.week = false; S.sheet = "menu"; render(); }
+
 // ---------- search ----------
 function openSearch() {
   S.sheet = "search";
@@ -506,7 +528,7 @@ function drawResults() {
     return row;
   });
   if (!q) rows.unshift(h("a", { class: "row fuel", href: "studio/" },
-    h("span", { class: "rt" }, h("span", { class: "t17 rn" }, "Fuel"), h("span", { class: "t13 grey" }, "Chat, photo, barcode, water, weight and settings")),
+    h("span", { class: "rt" }, h("span", { class: "t17 rn" }, "Ask Fuel"), h("span", { class: "t13 grey" }, "Describe a meal or send a photo")),
     h("span", { class: "rchev", html: ICON.chev })));
   results.replaceChildren(...rows);
   if (q && !list.length) results.append(h("div", { class: "empty" },

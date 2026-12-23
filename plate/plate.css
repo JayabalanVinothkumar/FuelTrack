@@ -42,7 +42,13 @@ button:disabled { cursor: default; }
 .switch .thumb { position: absolute; top: calc(var(--u) * 3); left: calc(var(--u) * 3); width: calc(var(--u) * 72); height: calc(var(--u) * 38);
   border-radius: 99px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); transition: transform var(--dur) var(--ease); }
 .switch[data-on="week"] .thumb { transform: translateX(calc(var(--u) * 72)); }
-[data-sheet="search"] .title, [data-sheet="search"] .switch { opacity: 0; pointer-events: none; }
+[data-sheet="search"] .title, [data-sheet="search"] .switch, [data-sheet="search"] .menubtn,
+[data-sheet="menu"] .title, [data-sheet="menu"] .switch, [data-sheet="menu"] .menubtn { opacity: 0; pointer-events: none; }
+/* ⋯ next to the Day/Week switch: everything else FuelTrack can do */
+.menubtn { position: absolute; left: calc(var(--u) * 184); top: calc(var(--u) * 62); width: calc(var(--u) * 44); height: calc(var(--u) * 44);
+  border-radius: 50%; background: var(--switch); display: grid; place-items: center; transition: opacity var(--fade); }
+.menubtn svg { width: calc(var(--u) * 22); height: calc(var(--u) * 22); fill: var(--ink); }
+.menubtn:active { transform: scale(.94); }
 
 /* ---------- card ---------- */
 .card { position: absolute; left: calc(var(--u) * 16); top: calc(var(--u) * 118); width: calc(var(--u) * 370);
@@ -124,7 +130,7 @@ button:disabled { cursor: default; }
 .sheet.dragging { transition: none !important; }
 .grabzone { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 80); }
 .pane { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--fade) linear; }
-[data-sheet="none"] .pday, [data-sheet="add"] .pedit, [data-sheet="edit"] .pedit, [data-sheet="list"] .plist, [data-sheet="search"] .psearch { opacity: 1; pointer-events: auto; }
+[data-sheet="none"] .pday, [data-sheet="add"] .pedit, [data-sheet="edit"] .pedit, [data-sheet="list"] .plist, [data-sheet="search"] .psearch, [data-sheet="menu"] .pmenu { opacity: 1; pointer-events: auto; }
 .round { position: absolute; width: calc(var(--u) * 44); height: calc(var(--u) * 44); border-radius: 50%; background: var(--fill); display: grid; place-items: center; }
 .round svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
 .round:disabled svg { stroke: var(--off); }
@@ -203,3 +209,5 @@ button:disabled { cursor: default; }
 .qf.away { opacity: 0 !important; transition: none !important; }
 .ready .pf .count { transition: width var(--dur) var(--ease), height var(--dur) var(--ease), font-size var(--dur) var(--ease), opacity .12s; }
 [data-week="1"] .pf .count { opacity: 0; }
+
+.rt.menu { left: calc(var(--u) * 24); right: calc(var(--u) * 60); }

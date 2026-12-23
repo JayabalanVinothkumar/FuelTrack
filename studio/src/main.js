@@ -145,8 +145,20 @@ async function boot() {
 
   // dev/test hooks
   // Opened from Plate with a question ("Ask Fuel about …") → put it in the composer.
-  const ask = new URLSearchParams(location.search).get("ask");
+  const qs = new URLSearchParams(location.search);
+  const ask = qs.get("ask");
   if (ask) setTimeout(() => composer.fill(ask), 400);
+  // Opened from Plate's menu: go straight to that sheet.
+  const openers = {
+    settings: () => openSettings(), scan: () => scan(), today: () => openDay(threads.date, { onSettings: openSettings }),
+    water: () => import("./ui/body.js").then((m) => m.openWater(threads.date)),
+    exercise: () => import("./ui/body.js").then((m) => m.openExercise(threads.date)),
+    weight: () => import("./ui/body.js").then((m) => m.openWeight()),
+    goals: () => import("./ui/body.js").then((m) => m.openGoals()),
+    progress: () => import("./ui/progress.js").then((m) => m.openProgress()),
+  };
+  if (openers[qs.get("open")]) setTimeout(openers[qs.get("open")], 450);
+  if (qs.get("open") === "photo") setTimeout(() => toast("Tap the camera to photograph your meal"), 600);
   window.__ft = { store, agent, threads, grid, toGrid, toThread, emit, openEditor, openSettings, openDay, openAddMenu };
 }
 

@@ -114,3 +114,5 @@
 .toast { position: fixed; left: 50%; top: calc(var(--sat) + 64px); z-index: 70; transform: translateX(-50%); padding: 10px 16px; border-radius: 16px; font-size: 14px;
   animation: toastIn .5s cubic-bezier(.2,1.3,.4,1) both; max-width: 86vw; text-align: center; }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -12px) scale(.9); } }
+
+.topbar .back { display: grid; place-items: center; color: var(--ink); text-decoration: none; }

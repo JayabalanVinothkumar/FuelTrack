@@ -14,9 +14,10 @@ export function createHeader(root, { onGrid, onGauge, onToday }) {
   const ring = h("span", { html: `<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="3.2"/><circle class="arc" cx="15" cy="15" r="${R}" fill="none" stroke="var(--good)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0 ${C}"/></svg>` }).firstChild;
   const val = h("div", {}, h("div", { class: "v num" }), h("div", { class: "u" }, "kcal left"));
   const gauge = h("button", { class: "glass gauge", "aria-label": "Today's totals" }, ring, val);
-  const bar = h("div", { class: "topbar" }, gridBtn, pill, gauge);
+  const back = h("a", { class: "glass glass-btn back", href: "../", "aria-label": "Back to Plate", html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>' });
+  const bar = h("div", { class: "topbar" }, back, gridBtn, pill, gauge);
   root.append(bar);
-  [gridBtn, pill, gauge].forEach((b) => pressable(b));
+  [back, gridBtn, pill, gauge].forEach((b) => pressable(b));
 
   let date = null, shown = { left: 0, frac: 0 }, anim;
   function setDate(d, dir = 0) {
