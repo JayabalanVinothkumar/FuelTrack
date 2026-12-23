@@ -1,5 +1,5 @@
 // FuelTrack service worker: caches the whole app so it runs offline.
-const CACHE = "fueltrack-v11";
+const CACHE = "fueltrack-v12";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./zxing.min.js"];
 
 self.addEventListener("install", e => {
