@@ -9,6 +9,13 @@ Built from the "Plate" spec (10 screens, 402 × 874 pt design). It answers one q
 - `/classic/` → the original v2 app.
 All three share the same diary on the phone (IndexedDB `fueltrack-studio`), so food logged anywhere shows everywhere.
 
+## Water and exercise
+Two round buttons next to "Add a food" (blue drop, red runner) open the same kind of sheet as a food:
+- Water: 1–9 glasses (250 ml each), Add, Undo. The card shows "2 of 8 glasses of water".
+- Exercise: pick an activity, set the minutes (steps of 5, then 10 above an hour); burn is worked out from your weight.
+  Burned calories add to the day: "kcal left of 2,333" on a 2,100 goal after 233 burned.
+Stored by Studio's `life.js`, so Studio's day sheet, progress and AI see the same numbers.
+
 ## Food pictures
 17 dishes from two ChatGPT sheets (`food-sheet-1/2`), cut out with rembg (isnet), pale bowl rims masked from a
 higher-contrast copy, each saved square at full size with the food filling 98.5 %. `food/*.png` = source, `*.webp` = served.

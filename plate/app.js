@@ -8,6 +8,7 @@ import { dishKey } from "../studio/src/data/foods.js";
 import { migrateFromClassic, migrateExtrasFromClassic } from "../studio/src/core/migrate.js";
 import { ALL, plateFood, artFor, groupKey, displayName, DEFAULT_QUICK } from "./foods.js";
 import { Roll } from "./roll.js";
+import * as life from "../studio/src/core/life.js";
 import { seedDemo } from "./demo.js";
 
 // ---------- clock (launch setting ?now=2026-12-22T09:41 for testing) ----------
@@ -40,6 +41,8 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
+  drop: '<svg viewBox="0 0 24 24"><path d="M12 3.5c3.1 3.9 5.8 7.1 5.8 10.3a5.8 5.8 0 0 1-11.6 0C6.2 10.6 8.9 7.4 12 3.5z"/></svg>',
+  run: '<svg viewBox="0 0 24 24"><circle cx="14.5" cy="4.6" r="1.9"/><path d="M8.5 20.5l2.6-5.2 3 2.2V21M7 11.2l3-3.4 3.4.6 2 3 2.9 1.2M11.1 15.3l1.6-4.6"/></svg>',
   clear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="fill"/><path d="M9 9l6 6M15 9l-6 6" class="x"/></svg>',
 };
 
@@ -53,6 +56,14 @@ const S = {
 let U = 1, H = 874;
 const appTop = () => app.getBoundingClientRect().top; // design y 0 on screen (the status bar may be above it)
 const X = (v) => v * U;
+
+// ---------- water & exercise (stored by Studio's life.js, so both apps agree) ----------
+const ACTS = [["Walking", "Walking (moderate)"], ["Brisk walk", "Walking (brisk)"], ["Running", "Running (8 km/h)"], ["Cycling", "Cycling (moderate)"],
+  ["Gym", "Strength training"], ["Yoga", "Yoga"], ["Cricket", "Cricket (batting/bowling)"], ["Badminton", "Badminton"], ["Football", "Football / Soccer"],
+  ["Swimming", "Swimming (moderate)"], ["HIIT", "HIIT"], ["Dancing", "Dancing"], ["Housework", "Housework"]]
+  .map(([label, name]) => ({ label, name, met: life.EXERCISES.find((e) => e[0] === name)[1] }));
+const waterGoal = () => store.goals().water || 8;
+const OPEN = new Set(["add", "edit", "list", "water", "exercise"]);
 
 // ---------- data ----------
 const lines = (d) => store.entries(d).slice().sort((a, b) => a.ts - b.ts);
@@ -77,7 +88,8 @@ function dayTotals(date) {
     const { per, qty } = S.draft;
     for (const k of ["kcal", "p", "c", "f"]) pv[k] = per[k] * qty;
   }
-  return { t, pv, sum: { kcal: t.kcal + pv.kcal, p: t.p + pv.p, c: t.c + pv.c, f: t.f + pv.f } };
+  const burn = life.burned(date) + (S.sheet === "exercise" && S.draft ? S.draft.kcal : 0);
+  return { t, pv, burn, sum: { kcal: t.kcal + pv.kcal, p: t.p + pv.p, c: t.c + pv.c, f: t.f + pv.f } };
 }
 /** foods on the plate: one picture per food, in logging order, with a count */
 function plateGroups(date) {
@@ -100,12 +112,12 @@ function sheetTop(kind) {
 }
 function cardHeight() {
   if (S.week) return X(722);
-  if (S.sheet && S.sheet !== "search" && S.sheet !== "menu") return X(312);
+  if (OPEN.has(S.sheet)) return X(312);
   return sheetTop(null) - X(16) - X(118);
 }
 function plateGeom() {
   if (S.week) { const w = weekGeom().find((d) => d.date === todayIso()); return { cx: X(w.x), cy: X(w.y), R: X(19), s: 19 / 150 }; }
-  if (S.sheet && S.sheet !== "search" && S.sheet !== "menu") return { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
+  if (OPEN.has(S.sheet)) return { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
   return { cx: X(201), cy: X(408), R: X(150), s: 1 };
 }
 /** picture size + offset from centre, as parts of the outer radius */
@@ -165,7 +177,8 @@ ringSvg.append(svg("circle", { r: 94, class: "dish" }), svg("circle", { r: 82, c
 const foodsLayer = h("div", { class: "foods" });
 plateBox.append(ringSvg, foodsLayer);
 const weekEl = h("div", { class: "week" });
-card.append(bigEl, sub, goalNote, pill, plateBox, weekEl, ...MAC.map((m) => m.el));
+const waterLine = h("button", { class: "waterline t13 grey", onclick: () => openWater() });
+card.append(bigEl, sub, waterLine, goalNote, pill, plateBox, weekEl, ...MAC.map((m) => m.el));
 
 // sheet + panes
 const sheet = h("div", { class: "sheet", role: "dialog" });
@@ -174,7 +187,9 @@ const paneDay = h("div", { class: "pane pday" });
 const fieldBtn = h("button", { class: "field t17", "aria-label": "Add a food", onclick: () => openSearch() }, h("span", { class: "mag", html: ICON.search }), h("span", { class: "ph" }, "Add a food"));
 const undoBtn = h("button", { class: "undo t15", onclick: () => doUndo() }, "Undo");
 const quickRow = h("div", { class: "quick" });
-paneDay.append(fieldBtn, undoBtn, quickRow);
+const waterBtn = h("button", { class: "round dayb water", "aria-label": "Add water", html: ICON.drop, onclick: () => openWater() });
+const exBtn = h("button", { class: "round dayb exer", "aria-label": "Add exercise", html: ICON.run, onclick: () => openExercise() });
+paneDay.append(fieldBtn, undoBtn, waterBtn, exBtn, quickRow);
 
 const paneEdit = h("div", { class: "pane pedit" });
 const timeIn = h("input", { type: "time", class: "time t17", "aria-label": "Time" });
@@ -185,10 +200,11 @@ const detail = h("div", { class: "detail t15 grey" });
 const minus = h("button", { class: "round minus", "aria-label": "Less", html: ICON.minus, onclick: () => stepQty(-1) });
 const plus = h("button", { class: "round plus", "aria-label": "More", html: ICON.plus, onclick: () => stepQty(1) });
 const amtEl = h("div", { class: "amt t27" }), amt = new Roll(amtEl);
-const addBtn = h("button", { class: "btn main t17 badd", onclick: () => commitAdd() }, "Add");
+const addBtn = h("button", { class: "btn main t17 badd", onclick: () => (S.sheet === "water" ? commitWater() : S.sheet === "exercise" ? commitExercise() : commitAdd()) }, "Add");
 const removeBtn = h("button", { class: "btn grey t17 brem", onclick: () => commitRemove() }, "Remove");
 const saveBtn = h("button", { class: "btn main t17 bsave", onclick: () => commitSave() }, "Save");
-paneEdit.append(timeIn, closeBtn(), heroSlot, nameEl, detail, minus, amtEl, plus, addBtn, removeBtn, saveBtn);
+const chips = h("div", { class: "chips" });
+paneEdit.append(timeIn, closeBtn(), heroSlot, nameEl, chips, detail, minus, amtEl, plus, addBtn, removeBtn, saveBtn);
 
 const paneList = h("div", { class: "pane plist" });
 const listTitle = h("div", { class: "ltitle t20" });
@@ -240,7 +256,8 @@ function render() {
   U = innerWidth / 402; document.documentElement.style.setProperty("--u", U + "px"); H = app.clientHeight;
   const date = S.date, isToday = date === todayIso();
   const g = goals();
-  const editing = S.sheet === "add" || S.sheet === "edit";
+  const editing = S.sheet === "add" || S.sheet === "edit" || S.sheet === "exercise";
+  app.dataset.open = OPEN.has(S.sheet) ? "1" : "0";
   app.dataset.sheet = S.sheet || "none";
   app.dataset.week = S.week ? "1" : "0";
 
@@ -261,10 +278,16 @@ function render() {
     goalNote.textContent = `Goal ${fmt(g.kcal)}`;
     MAC.forEach((m) => { m.roll.set(fmt(avg(m.k))); m.g.textContent = `\u00a0/ ${fmt(g[m.k])} g`; });
   } else {
-    const { t, pv, sum } = dayTotals(date);
-    const left = g.kcal - sum.kcal;
+    const { t, pv, sum, burn } = dayTotals(date);
+    const left = g.kcal + burn - sum.kcal;
     big.set(fmt(Math.abs(left)));
-    sub.textContent = left >= 0 ? `kcal left of ${fmt(g.kcal)}` : `kcal over ${fmt(g.kcal)}`;
+    // exercise adds to the day's budget: "kcal left of 2,240" when 140 were burned on a 2,100 goal
+    const of = fmt(g.kcal + burn);
+    sub.textContent = left >= 0 ? `kcal left of ${of}` : `kcal over ${of}`;
+    const w = life.dayInfo(date).water + (S.sheet === "water" && S.draft ? S.draft.qty : 0);
+    const open = OPEN.has(S.sheet);
+    waterLine.textContent = open ? `${w}/${waterGoal()} glasses`
+      : `${w} of ${waterGoal()} glasses of water${burn ? ` · ${fmt(burn)} kcal burned` : ""}`;
     MAC.forEach((m) => { m.roll.set(fmt(sum[m.k])); m.g.textContent = `\u00a0/ ${fmt(g[m.k])} g`; });
     RING.forEach((r) => {
       const base = Math.min(100, (t[r.k] / (g[r.k] || 1)) * 100), add = Math.min(100 - base, (pv[r.k] / (g[r.k] || 1)) * 100);
@@ -408,14 +431,81 @@ function openEdit(id, fromEl) {
   flyTo(fromRect, heroRect(), heroSlot);
 }
 function stepQty(d) {
+  if (S.sheet === "exercise") return stepMinutes(d);
   const q = Math.min(9, Math.max(1, S.draft.qty + d));
   if (q === S.draft.qty) return;
   S.draft.qty = q; tap();
-  detail.textContent = portionText(S.draft, q);
+  if (S.sheet === "water") drawWaterDetail(); else detail.textContent = portionText(S.draft, q);
   amt.set(String(q));
   minus.disabled = q <= 1; plus.disabled = q >= 9;
   render();
 }
+// ---------- water & exercise sheets ----------
+const iconPic = (svgHtml, cls) => h("span", { class: "iconart " + cls, html: svgHtml });
+function openWater() {
+  tap();
+  const w = life.dayInfo(S.date).water;
+  S.draft = { kind: "water", name: "Water", qty: 1, per: { kcal: 0, p: 0, c: 0, f: 0 },
+    portion: (q) => `${q} ${q === 1 ? "glass" : "glasses"}, ${q * life.GLASS_ML} ml`, picEl: () => iconPic(ICON.drop, "blue"), time: hhmm(now().getTime()) };
+  S.sheet = "water"; paneEdit.dataset.kind = "water";
+  heroSlot.replaceChildren(S.draft.picEl()); nameEl.textContent = "Water"; chips.replaceChildren();
+  drawWaterDetail(); amt.set("1"); minus.disabled = true; plus.disabled = false;
+  render();
+  void w;
+}
+function drawWaterDetail() {
+  const d = S.draft, w = life.dayInfo(S.date).water;
+  detail.textContent = `${d.portion(d.qty)} · ${w + d.qty} of ${waterGoal()} today`;
+}
+function commitWater() {
+  const n = S.draft.qty, date = S.date;
+  life.addWater(date, n);
+  setUndo({ op: "water", date, n });
+  S.draft = null; S.sheet = null; success();
+  render();
+}
+function exKcal(d) { return life.exerciseKcal(ACTS[d.act].met, d.min); }
+function openExercise() {
+  tap();
+  const last = store.kv.get("plateLastAct", 0);
+  S.draft = { kind: "exercise", act: last, min: 30, qty: 1, per: { kcal: 0, p: 0, c: 0, f: 0 }, picEl: () => iconPic(ICON.run, "red"), time: hhmm(now().getTime()) };
+  S.draft.kcal = exKcal(S.draft);
+  S.sheet = "exercise"; paneEdit.dataset.kind = "exercise";
+  heroSlot.replaceChildren(S.draft.picEl());
+  chips.replaceChildren(...ACTS.map((a, i) => h("button", { class: "chip t15" + (i === last ? " on" : ""), onclick: (e) => pickAct(i, e.currentTarget) }, a.label)));
+  drawExercise();
+  render();
+  requestAnimationFrame(() => chips.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
+}
+function pickAct(i, el) {
+  tap(); S.draft.act = i; S.draft.kcal = exKcal(S.draft);
+  chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === el));
+  el.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  drawExercise(); render();
+}
+function drawExercise() {
+  const d = S.draft;
+  nameEl.textContent = ACTS[d.act].label;
+  detail.textContent = `${d.min} min, ${fmt(d.kcal)} kcal burned`;
+  amt.set(String(d.min));
+  minus.disabled = d.min <= 5; plus.disabled = d.min >= 240;
+}
+function stepMinutes(dir) {
+  const d = S.draft, step = d.min >= 60 ? 10 : 5;
+  const m = Math.min(240, Math.max(5, d.min + dir * (dir < 0 && d.min > 60 ? 10 : step)));
+  if (m === d.min) return;
+  d.min = m; d.kcal = exKcal(d); tap();
+  drawExercise(); render();
+}
+function commitExercise() {
+  const d = S.draft, date = S.date;
+  const ex = life.addExercise(date, { name: ACTS[d.act].name, min: d.min, kcal: d.kcal });
+  store.kv.set("plateLastAct", d.act);
+  setUndo({ op: "exercise", date, id: ex.id });
+  S.draft = null; S.sheet = null; success();
+  render();
+}
+
 timeIn.addEventListener("change", () => { if (S.draft) S.draft.time = timeIn.value || S.draft.time; });
 timeIn.addEventListener("focus", () => timeIn.classList.add("open"));
 timeIn.addEventListener("blur", () => timeIn.classList.remove("open"));
@@ -563,6 +653,8 @@ function doUndo() {
   if (u.op === "add") store.deleteEntry(u.id);
   if (u.op === "remove") store.addEntry(u.before);
   if (u.op === "edit") store.updateEntry(u.before.id, u.before);
+  if (u.op === "water") life.setWater(u.date, life.dayInfo(u.date).water - u.n);
+  if (u.op === "exercise") life.deleteExercise(u.date, u.id);
   S.undo = null; clearTimeout(S.undoTimer);
   render();
 }
