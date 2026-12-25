@@ -163,3 +163,55 @@ export async function exportAll() {
     kv: Object.fromEntries([...mem.kv.entries()].filter(([k]) => k !== "settings")),
   };
 }
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const num = (n) => (Number.isFinite(+n) ? +n : 0);
+/** Check a parsed backup file. Throws an error with a message for the user. */
+export function readBackup(j) {
+  if (isObj(j) && isObj(j.state)) throw new Error("This backup is from FuelTrack classic. Restore it in the classic app.");
+  if (!isObj(j) || j.app !== "fueltrack-studio" || !Array.isArray(j.entries) || !isObj(j.kv)) throw new Error("This isn't a FuelTrack backup file.");
+  if (j.v !== 1) throw new Error("This backup was made by a newer version of FuelTrack. Update the app first.");
+  const dated = (x) => isObj(x) && typeof x.id === "string" && x.id && DAY.test(x.date);
+  const all = j.entries.filter(dated);
+  return {
+    at: j.at,
+    entries: all.map((e) => ({ ...e, name: String(e.name || "Food"), ts: num(e.ts), kcal: num(e.kcal), p: num(e.p), c: num(e.c), f: num(e.f) })),
+    // "streaming" only means the backup was made while a reply was being written
+    messages: (Array.isArray(j.messages) ? j.messages : []).filter(dated).map(({ streaming, ...m }) => ({ ...m, text: String(m.text || ""), ts: num(m.ts) })),
+    kv: j.kv, skipped: j.entries.length - all.length,
+  };
+}
+// Lists are joined by their id; what is already on this phone wins.
+const LISTS = { customFoods: "id", savedMeals: "id", weights: "d" };
+function mergeKv(k, mine, theirs) {
+  const join = (a, b, id) => { const have = new Set(a.map((x) => x[id])); return [...a, ...b.filter((x) => isObj(x) && x[id] && !have.has(x[id]))]; };
+  if (LISTS[k]) return Array.isArray(theirs) ? join(mine || [], theirs, LISTS[k]) : mine;
+  if (k.startsWith("day:")) {
+    if (!isObj(theirs)) return mine;
+    const a = { water: 0, ex: [], notes: "", ...mine }, b = { water: 0, ex: [], notes: "", ...theirs };
+    return { ...b, ...a, water: Math.max(num(a.water), num(b.water)), ex: join(a.ex, Array.isArray(b.ex) ? b.ex : [], "id"), notes: a.notes || b.notes };
+  }
+  return mine === undefined ? theirs : mine;
+}
+/**
+ * Add a backup (from readBackup) to this phone. Nothing on the phone is removed or overwritten.
+ * It is written in one transaction, so it either all arrives or nothing changes. Reload the page afterwards.
+ */
+export function importAll(b) {
+  const entries = b.entries.filter((e) => !mem.entries.has(e.id));
+  const messages = b.messages.filter((m) => !mem.messages.has(m.id));
+  return new Promise((res, rej) => {
+    const t = db.transaction(["entries", "messages", "kv"], "readwrite");
+    t.oncomplete = () => res({ foods: entries.length });
+    t.onabort = () => rej(t.error || new Error("The phone couldn't save the backup."));
+    try {
+      for (const e of entries) t.objectStore("entries").put(e);
+      for (const m of messages) t.objectStore("messages").put(m);
+      for (const [k, v] of Object.entries(b.kv)) {
+        if (k === "settings") continue; // AI keys never come from a backup
+        const merged = mergeKv(k, mem.kv.get(k), v);
+        if (merged !== undefined) t.objectStore("kv").put(merged, k);
+      }
+    } catch (e) { rej(e); t.abort(); }
+  });
+}

@@ -28,6 +28,9 @@
 - WebKit isn't installable in this sandbox, so verification used Chromium (SwiftShader WebGL) with iPhone emulation.
 - Native Swift/Metal wasn't possible: there's no Mac or Xcode available (Linux build machine, Windows PC).
 
+## v3.4: restore a backup
+- [x] Settings → Data → Restore backup: checks the file, adds what is missing on this phone (foods, chats, water, exercise, weights, goals, my foods, saved meals), and changes nothing already here. AI keys and dish photos are not in the backup.
+
 ## v3.1 — classic features back, in the Studio style
 - Day sheet (tap the calorie ring): goal − food + exercise = left, macros + split, water drops, exercise/weight/streak tiles, meals with ⋯ menus, exercise list, notes, Goals/Progress/Settings.
 - ＋ menu in the composer: search food (categories + recents) → portion picker, photo, barcode, quick calories, saved meals, copy yesterday, water, exercise, weight.
