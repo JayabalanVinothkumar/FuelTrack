@@ -38,7 +38,7 @@ const SHELL = [
   "./food/uttapam.webp",
 ];
 
-self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 // remove old caches: earlier Plate versions and the Studio caches that used to live at the root
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && (k.startsWith("plate-") || k.startsWith("studio-"))).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
@@ -51,10 +51,10 @@ self.addEventListener("fetch", (e) => {
   if (rel.startsWith("classic/") || (rel.startsWith("studio/") && !rel.startsWith("studio/src/"))) return;
   if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put("./index.html", c)); return r; })
-      .catch(() => caches.match("./index.html")));
+      .catch(() => caches.open(VERSION).then((c) => c.match("./index.html"))));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((r) => {
+  e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request).then((r) => {
     if (r.ok) { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put(e.request, c)); }
     return r;
   })));

@@ -1,5 +1,5 @@
 // Offline cache for FuelTrack Studio. Bump VERSION on every release.
-const VERSION = "fuel-studio-3.3.0";
+const VERSION = "fuel-studio-3.4.0";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./styles/tokens.css", "./styles/base.css", "./styles/glass.css", "./styles/thread.css", "./styles/grid.css", "./styles/sheet.css", "./styles/panels.css",
@@ -14,7 +14,7 @@ const SHELL = [
   "./vendor/zxing.min.js", "./assets/icon-180.png", "./assets/icon-192.png", "./assets/icon-512.png",
 ];
 
-self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k.startsWith("fuel-studio-")).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 
@@ -24,10 +24,10 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.includes("/classic/")) return;                                // the classic app has its own worker
   if (e.request.mode === "navigate") {                                           // network-first for the page, so updates land
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put("./index.html", c)); return r; })
-      .catch(() => caches.match("./index.html")));
+      .catch(() => caches.open(VERSION).then((c) => c.match("./index.html"))));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((r) => {
+  e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request).then((r) => {
     if (r.ok) { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put(e.request, c)); }
     return r;
   })));
