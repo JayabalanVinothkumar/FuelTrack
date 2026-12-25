@@ -55,6 +55,7 @@ const S = {
 };
 let U = 1, H = 874;
 const appTop = () => app.getBoundingClientRect().top; // design y 0 on screen (the status bar may be above it)
+const appLeft = () => app.getBoundingClientRect().left; // on a wide screen the app is a centred phone-width column
 const X = (v) => v * U;
 
 // ---------- water & exercise (stored by Studio's life.js, so both apps agree) ----------
@@ -118,7 +119,15 @@ function cardHeight() {
 function plateGeom() {
   if (S.week) { const w = weekGeom().find((d) => d.date === todayIso()); return { cx: X(w.x), cy: X(w.y), R: X(19), s: 19 / 150 }; }
   if (OPEN.has(S.sheet)) return { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
-  return { cx: X(201), cy: X(408), R: X(150), s: 1 };
+  const d = dayGeom();
+  return { cx: X(201), cy: X(d.cy), R: X(d.R), s: d.R / 150 };
+}
+/** the day view: on short screens (iPhone SE, a Safari tab) the plate shrinks so protein, carbs and fat stay visible */
+function dayGeom() {
+  const h = (sheetTop(null) - X(16) - X(118)) / U; // day card height in design points
+  const macroY = Math.min(488, h - 58);
+  const R = Math.max(70, Math.min(150, (macroY - 14 - 106) / 2 / 1.04));
+  return { macroY, R, cy: macroY === 488 ? 408 : 118 + 106 + R * 1.04 };
 }
 /** picture size + offset from centre, as parts of the outer radius */
 function placements(n) {
@@ -154,7 +163,7 @@ const bigEl = h("div", { class: "big t46" }), big = new Roll(bigEl);
 const sub = h("div", { class: "sub t15" });
 const goalNote = h("div", { class: "goalnote t13" });
 const pill = h("button", { class: "pill t15", onclick: () => openList() }, h("span", { class: "pc" }), h("span", { class: "ico", html: ICON.chev }));
-const MAC = [["Protein", "p", "#EB5544"], ["Carbs", "c", "#F8DE67"], ["Fat", "f", "#4991F0"]].map(([name, k, col], i) => {
+const MAC = [["Protein", "p", "var(--protein)"], ["Carbs", "c", "var(--carbs)"], ["Fat", "f", "var(--fat)"]].map(([name, k, col], i) => {
   const v = h("span", { class: "t20 mv" });
   const el = h("div", { class: `macro m${i + 1}` },
     h("div", { class: "l1" }, v, h("span", { class: "t15 grey mg" })),
@@ -166,10 +175,15 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const svg = (tag, a = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
 const plateBox = h("div", { class: "plate" });
 const ringSvg = svg("svg", { viewBox: "-150 -150 300 300", class: "rings" });
-const RING = [["p", 143.5, "#EB5544"], ["c", 125.5, "#F8DE67"], ["f", 107.5, "#4991F0"]].map(([k, r, col]) => {
+// the steel thali: a brushed rim that carries the rings, and the shallow dish inside it
+ringSvg.innerHTML = `<defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBFCFB"/><stop offset=".45" stop-color="#DFE3E1"/><stop offset=".6" stop-color="#EEF1EF"/><stop offset="1" stop-color="#C9CFCC"/></linearGradient>
+  <linearGradient id="steel-in" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D5DAD8"/><stop offset=".5" stop-color="#EEF1F0"/><stop offset="1" stop-color="#FAFBFA"/></linearGradient></defs>`;
+ringSvg.append(svg("circle", { r: 155, class: "rim" }));
+const RING = [["p", 143.5, "var(--protein)"], ["c", 125.5, "var(--carbs)"], ["f", 107.5, "var(--fat)"]].map(([k, r, col]) => {
   ringSvg.append(svg("circle", { r, class: "track" }));
-  const pv = svg("circle", { r, class: "arc pv", stroke: col, pathLength: 100, transform: "rotate(-90)" });
-  const arc = svg("circle", { r, class: "arc", stroke: col, pathLength: 100, transform: "rotate(-90)" });
+  const pv = svg("circle", { r, class: "arc pv", style: `stroke:${col}`, pathLength: 100, transform: "rotate(-90)" });
+  const arc = svg("circle", { r, class: "arc", style: `stroke:${col}`, pathLength: 100, transform: "rotate(-90)" });
   ringSvg.append(pv, arc);
   return { k, arc, pv };
 });
@@ -253,7 +267,8 @@ function foodPic(art, name, dish) {
 
 // ---------- render ----------
 function render() {
-  U = innerWidth / 402; document.documentElement.style.setProperty("--u", U + "px"); H = app.clientHeight;
+  // wider than a tablet in portrait: keep the phone layout, sized to the window's height
+  U = innerWidth / innerHeight > 0.8 ? Math.min(innerWidth / 402, innerHeight / 815) : innerWidth / 402; document.documentElement.style.setProperty("--u", U + "px"); H = app.clientHeight;
   const date = S.date, isToday = date === todayIso();
   const g = goals();
   const editing = S.sheet === "add" || S.sheet === "edit" || S.sheet === "exercise";
@@ -267,6 +282,7 @@ function render() {
   sw.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-selected", String(S.week === (i === 1))));
 
   // card
+  card.style.setProperty("--macro-y", dayGeom().macroY);
   card.style.height = cardHeight() + "px";
 
   // numbers
@@ -340,9 +356,9 @@ function drawFoods(date) {
 function slotRect(date, key) {
   const groups = plateGroups(date), i = groups.findIndex((g) => g.key === key);
   if (i < 0) return null;
-  const p = placements(groups.length)[i], pg = { cx: X(201), cy: X(408), R: X(150) };
+  const p = placements(groups.length)[i], g = dayGeom(), pg = { cx: X(201), cy: X(g.cy), R: X(g.R) };
   const size = p.size * pg.R;
-  return { x: pg.cx + p.x * pg.R - size / 2, y: appTop() + pg.cy + p.y * pg.R - size / 2, w: size, h: size };
+  return { x: appLeft() + pg.cx + p.x * pg.R - size / 2, y: appTop() + pg.cy + p.y * pg.R - size / 2, w: size, h: size };
 }
 
 function drawWeek() {
@@ -358,10 +374,11 @@ function drawWeek() {
     const gp = svg("g", { class: "wcol", style: `--i:${i}` });
     gp.append(svg("rect", { x: d.x - 2, y: d.y + 25, width: 4, height: Math.max(0, 690 - d.y - 25), rx: 2, class: "stem" }));
     const tot = store.totals(d.date);
-    [["p", 17.3, "#EB5544"], ["c", 13, "#F8DE67"], ["f", 8.7, "#4991F0"]].forEach(([k, r, col]) => {
+    gp.append(svg("circle", { cx: d.x, cy: d.y, r: 21.5, class: "wdisc" }));
+    [["p", 17.3, "var(--protein)"], ["c", 13, "var(--carbs)"], ["f", 8.7, "var(--fat)"]].forEach(([k, r, col]) => {
       gp.append(svg("circle", { cx: d.x, cy: d.y, r, class: "wtrack" }));
       const v = Math.min(100, (tot[k] / (g[k] || 1)) * 100);
-      if (v > 0.5) gp.append(svg("circle", { cx: d.x, cy: d.y, r, stroke: col, class: "warc", pathLength: 100, "stroke-dasharray": `${v} 100`, transform: `rotate(-90 ${d.x} ${d.y})` }));
+      if (v > 0.5) gp.append(svg("circle", { cx: d.x, cy: d.y, r, style: `stroke:${col}`, class: "warc", pathLength: 100, "stroke-dasharray": `${v} 100`, transform: `rotate(-90 ${d.x} ${d.y})` }));
     });
     s.append(gp);
     const lab = h("button", { class: "wday t13" + (d.date === todayIso() ? " today" : ""), style: `left:${X(d.x - 16 - 23.5)}px;top:${X(d.y - 118 - 25)}px;height:${X(690 - d.y + 25 + 30)}px;width:${X(47)}px;--i:${i}`,
@@ -661,9 +678,9 @@ function doUndo() {
 
 // ---------- flying pictures ----------
 function rectOf(el) { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; }
-function heroRect() { const s = X(156); return { x: X(201) - s / 2, y: appTop() + sheetTop("add") + X(565 - 446) - s / 2, w: s, h: s }; }
-function quickTarget(b) { const i = [...quickRow.children].indexOf(b); const s = X(58); return { x: X(61 + i * 70) - s / 2, y: appTop() + sheetTop(null) + X(804 - 690) - s / 2, w: s, h: s }; }
-function fieldTarget() { return { x: X(53) - 6, y: appTop() + sheetTop(null) + X(708 - 690 + 24) - 6, w: 12, h: 12 }; }
+function heroRect() { const s = X(156); return { x: appLeft() + X(201) - s / 2, y: appTop() + sheetTop("add") + X(565 - 446) - s / 2, w: s, h: s }; }
+function quickTarget(b) { const i = [...quickRow.children].indexOf(b); const s = X(58); return { x: appLeft() + X(61 + i * 70) - s / 2, y: appTop() + sheetTop(null) + X(804 - 690) - s / 2, w: s, h: s }; }
+function fieldTarget() { return { x: appLeft() + X(53) - 6, y: appTop() + sheetTop(null) + X(708 - 690 + 24) - 6, w: 12, h: 12 }; }
 const holds = new Set();
 function hold(key) { holds.add(key); requestAnimationFrame(() => { const el = foodsLayer.querySelector(`[data-k="${CSS.escape(key)}"]`); if (el) { el.dataset.hold = 1; el.style.opacity = "0"; } }); }
 function release(key) { holds.delete(key); const el = foodsLayer.querySelector(`[data-k="${CSS.escape(key)}"]`); if (el) { delete el.dataset.hold; el.style.transition = "none"; el.style.opacity = ""; void el.offsetWidth; el.style.transition = ""; } }

@@ -1,8 +1,8 @@
 :root {
-  --paper: #F4F1EC;
-  --ink: #16171B;
-  --ink-2: rgba(22, 23, 27, .62);
-  --ink-3: rgba(22, 23, 27, .38);
+  --paper: #EAF2E4;
+  --ink: #16241A;
+  --ink-2: rgba(22, 36, 26, .72);
+  --ink-3: rgba(22, 36, 26, .62);
   --hair: rgba(22, 23, 27, .08);
   --surface: rgba(255, 255, 255, .62);
   --surface-strong: rgba(255, 255, 255, .86);
@@ -10,10 +10,10 @@
   --glass-edge: rgba(255, 255, 255, .75);
   --glass-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 -1px 0 rgba(0,0,0,.04) inset, 0 10px 30px -12px rgba(40, 30, 20, .28), 0 2px 6px -2px rgba(40, 30, 20, .12);
   --stage-floor: radial-gradient(60% 34% at 50% 78%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%);
-  --stage-bg: linear-gradient(180deg, #FBFAF7 0%, #EFEAE2 100%);
-  --protein: #6E8BFF; --carbs: #F2B544; --fat: #E7739A; --good: #3FB27F; --over: #E5654B;
-  --accent: #1E1F24;
-  --user-bubble: #1E1F24; --user-ink: #FFFFFF;
+  --stage-bg: linear-gradient(180deg, #FBFCFB 0%, #DFE5E1 100%);
+  --protein: #D8402B; --carbs: #E09A00; --fat: #7A4B9A; --good: #3C8F4B; --over: #D8402B;
+  --accent: #1F5C2E;
+  --user-bubble: #1F5C2E; --user-ink: #FFFFFF;
   --r-xl: 30px; --r-lg: 22px; --r-md: 16px; --r-sm: 12px;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
@@ -23,13 +23,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0E0F12; --ink: #F2F0EC; --ink-2: rgba(242,240,236,.66); --ink-3: rgba(242,240,236,.40); --hair: rgba(255,255,255,.08);
+    --paper: #0D1A11; --ink: #F2F0EC; --ink-2: rgba(242,240,236,.66); --ink-3: rgba(242,240,236,.60); --hair: rgba(255,255,255,.08);
     --surface: rgba(34, 35, 40, .62); --surface-strong: rgba(38, 39, 45, .9);
     --glass-tint: rgba(40, 42, 48, .45); --glass-edge: rgba(255,255,255,.16);
     --glass-shadow: 0 1px 0 rgba(255,255,255,.10) inset, 0 -1px 0 rgba(0,0,0,.3) inset, 0 12px 34px -12px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4);
     --stage-floor: radial-gradient(60% 34% at 50% 78%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%);
     --stage-bg: linear-gradient(180deg, #24252B 0%, #17181C 100%);
-    --accent: #F2F0EC; --user-bubble: #F2F0EC; --user-ink: #121316;
+    --accent: #A9D37F; --user-bubble: #A9D37F; --user-ink: #10240F;
+    --protein: #E5573F; --carbs: #E0A52E; --fat: #A98ADB; --good: #6FBF73; --over: #E5573F;
     color-scheme: dark;
   }
 }

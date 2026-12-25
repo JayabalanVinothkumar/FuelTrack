@@ -9,6 +9,13 @@ Built from the "Plate" spec (10 screens, 402 × 874 pt design). It answers one q
 - `/classic/` → the original v2 app.
 All three share the same diary on the phone (IndexedDB `fueltrack-studio`), so food logged anywhere shows everywhere.
 
+## Food theme
+A steel thali on a banana leaf, to match the South Indian food pictures.
+- `plate/leaf.svg` is the background; its colour is `--page` in `plate.css`. Text on the leaf uses the `--on*` colours, sheets use `--ink`/`--grey`.
+- Macros: protein chilli `--protein`, carbs turmeric `--carbs`, fat brinjal `--fat`. The same three are in `studio/styles/tokens.css`. Water stays blue, so it no longer shares a colour with fat.
+- Follows the phone's light or dark setting.
+- Short screens (iPhone SE, a Safari tab) get a smaller plate, so protein, carbs and fat stay visible. Wide screens show a centred phone-width column.
+
 ## Water and exercise
 Two round buttons next to "Add a food" (blue drop, red runner) open the same kind of sheet as a food:
 - Water: 1–9 glasses (250 ml each), Add, Undo. The card shows "2 of 8 glasses of water".

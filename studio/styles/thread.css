@@ -44,15 +44,15 @@
 /* streamed tokens rise out of a blur; the newest words carry a light sheen */
 .tok { display: inline; animation: tokIn .42s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes tokIn { from { opacity: 0; filter: blur(6px); } 60% { opacity: 1; } to { opacity: 1; filter: blur(0); } }
-.tok.fresh { background: linear-gradient(100deg, var(--ink) 30%, #9A7CFF 50%, #FF9466 62%, var(--ink) 80%) 0 0 / 300% 100%;
+.tok.fresh { background: linear-gradient(100deg, var(--ink) 30%, #3C8F4B 50%, #E09A00 62%, var(--ink) 80%) 0 0 / 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: tokIn .42s cubic-bezier(.2,.8,.2,1) both, sheen 1.1s ease-out both; }
 @keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .caret { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; vertical-align: middle;
-  background: radial-gradient(circle at 35% 35%, #fff, #A08CFF 45%, #FF9A70); animation: pulse 1s ease-in-out infinite; }
+  background: radial-gradient(circle at 35% 35%, #fff, #6FB05F 45%, #F2B632); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(.55); opacity: .5; } }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); border-radius: 999px; }
-.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #9A7CFF; animation: pulse .9s ease-in-out infinite; }
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #3C8F4B; animation: pulse .9s ease-in-out infinite; }
 .chip.done .dot { animation: none; background: var(--good); }
 .chip.gone { animation: chipOut .35s ease forwards; }
 @keyframes chipOut { to { opacity: 0; transform: scale(.85); filter: blur(4px); } }

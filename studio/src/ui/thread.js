@@ -67,7 +67,7 @@ export function createThreads(root, { onDateChange, onOpenEntry, onSuggest, pinc
     const el = h("div", { class: "hello" }, c,
       greetEl(greeting(p.date)),
       h("div", { class: "suggest" }, ...suggestions(p.date).map((s) => h("button", { class: "glass", onclick: () => onSuggest(s.send, p.date) }, s.label))));
-    requestAnimationFrame(() => { p.orb = fx.orb(c, ["#9A86FF", "#FF9F7A"]); });
+    requestAnimationFrame(() => { p.orb = fx.orb(c, ["#4E9A4A", "#F2B632"]); });
     return el;
   }
   function greetEl(text) {

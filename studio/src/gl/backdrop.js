@@ -18,10 +18,10 @@ void main(){
   }
   float tt = t*.035;
   vec2 q = p + .18*vec2(fbm(p*1.3+tt), fbm(p*1.3-tt+4.));
-  vec3 paper = mix(vec3(.957,.945,.925), vec3(.055,.059,.071), dark);
-  vec3 peach = mix(vec3(.98,.84,.74), vec3(.98,.72,.52), warmth);
-  vec3 sage  = mix(vec3(.84,.90,.84), vec3(.90,.88,.76), warmth);
-  vec3 lav   = mix(vec3(.88,.87,.97), vec3(.97,.82,.80), warmth);
+  vec3 paper = mix(vec3(.918,.949,.894), vec3(.051,.102,.067), dark);
+  vec3 peach = mix(vec3(.80,.90,.70), vec3(.98,.80,.46), warmth);
+  vec3 sage  = mix(vec3(.72,.87,.70), vec3(.80,.88,.58), warmth);
+  vec3 lav   = mix(vec3(.88,.94,.80), vec3(.97,.80,.68), warmth);
   vec3 butter= vec3(.98,.92,.76);
   if(dark > .5){ peach*=.22; sage*=.18; lav*=.26; butter*=.16; }
   vec3 c = paper;
