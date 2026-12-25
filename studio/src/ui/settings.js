@@ -50,6 +50,8 @@ export function openSettings() {
     const file = h("input", { type: "file", accept: ".txt,.json,text/plain,application/json", class: "hidden", onchange: async (e) => { const f = e.target.files[0]; if (f) apply(await f.text()); } });
     const apply = (txt) => { const d = applyKeysText(txt); toast(d.length ? "Updated: " + d.join(", ") : "No keys found (placeholders are ignored)"); keysBox.value = ""; drawAI(); drawImg(); };
 
+    const backupFile = h("input", { type: "file", accept: ".json,application/json", class: "hidden", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreBackup(f); } });
+
     body.append(
       h("h2", {}, "Settings"),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "You")), h("div", { class: "list" }, field("Your name (the companion uses it)", "name", "text", "e.g. VJ"))),
@@ -67,8 +69,8 @@ export function openSettings() {
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Keys file")), keysBox,
         h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => file.click() }, "Load file"), h("button", { class: "btn primary", onclick: () => apply(keysBox.value) }, "Apply pasted")), file),
       h("div", { class: "group" }, h("div", { class: "gh" }, h("span", { class: "label" }, "Data")),
-        h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportBackup }, "Export backup"), h("a", { class: "btn", href: "../classic/", style: { textDecoration: "none", color: "inherit" } }, "Classic app"),
-          h("button", { class: "btn danger wide", onclick: resetAll }, "Reset all data…"))),
+        h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportBackup }, "Export backup"), h("button", { class: "btn", onclick: () => backupFile.click() }, "Restore backup"), h("a", { class: "btn wide", href: "../classic/", style: { textDecoration: "none", color: "inherit" } }, "Classic app"),
+          h("button", { class: "btn danger wide", onclick: resetAll }, "Reset all data…")), backupFile),
       h("p", { class: "muted", style: { textAlign: "center", marginTop: "18px" } }, "FuelTrack Studio 3.1 · your data stays on this phone"),
     );
   });
@@ -91,6 +93,32 @@ async function exportBackup() {
   const file = new File([JSON.stringify(data)], `fueltrack-studio-${new Date().toISOString().slice(0, 10)}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
   const a = h("a", { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
+}
+
+async function restoreBackup(file) {
+  let b;
+  try {
+    let j; try { j = JSON.parse(await file.text()); } catch { throw new Error("This isn't a FuelTrack backup file."); }
+    b = store.readBackup(j);
+  } catch (e) { return toast(e.message, 4500); }
+  const days = b.entries.map((e) => e.date).sort(), n = b.entries.length;
+  const nice = (d) => new Date(d + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const made = Number.isNaN(Date.parse(b.at)) ? "" : ` It was made on ${new Date(b.at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.`;
+  openSheet((body, sheet) => {
+    const go = h("button", { class: "btn primary", onclick: async () => {
+      go.disabled = true;
+      try {
+        const r = await store.importAll(b);
+        try { sessionStorage.setItem("ftToast", r.foods ? `Backup restored: ${r.foods.toLocaleString()} foods added` : "Backup restored: all its foods were already here"); } catch {}
+        const q = new URLSearchParams(location.search); q.delete("open"); q.delete("ask");
+        location.replace(location.pathname + (String(q) && "?" + q));
+      } catch (e) { go.disabled = false; toast("Nothing was restored. " + e.message, 4500); }
+    } }, "Restore");
+    body.append(h("h2", {}, "Restore this backup?"),
+      h("p", { class: "muted" }, (n ? `It holds ${n.toLocaleString()} foods from ${nice(days[0])} to ${nice(days[days.length - 1])}.` : "It holds no foods.") + made + (b.skipped ? ` ${b.skipped} damaged entries will be left out.` : "")),
+      h("p", { class: "muted" }, "Anything missing on this phone is added. What is already here stays as it is. AI keys and dish photos aren't part of a backup."),
+      h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => sheet.close() }, "Cancel"), go));
+  });
 }
 
 function resetAll() {

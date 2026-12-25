@@ -132,6 +132,7 @@ async function boot() {
   on("entries", warm); warm();
 
   if (imported) toast(`Brought over ${imported} meals from FuelTrack classic ✨`, 3200);
+  try { const t = sessionStorage.getItem("ftToast"); if (t) { sessionStorage.removeItem("ftToast"); toast(t, 3200); } } catch {}
   document.documentElement.classList.add("ready");
 
   // repair any dishes without images (e.g. after import), a few at a time
