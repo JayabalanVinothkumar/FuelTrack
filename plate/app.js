@@ -112,22 +112,26 @@ function sheetTop(kind) {
   return H - X(874 - 690);
 }
 function cardHeight() {
-  if (S.week) return X(722);
-  if (OPEN.has(S.sheet)) return X(312);
+  if (S.week) return X(weekBase() + 32);
+  if (OPEN.has(S.sheet)) return Math.min(X(312), sheetTop(S.sheet) - X(118));
   return sheetTop(null) - X(16) - X(118);
 }
 function plateGeom() {
   if (S.week) { const w = weekGeom().find((d) => d.date === todayIso()); return { cx: X(w.x), cy: X(w.y), R: X(19), s: 19 / 150 }; }
-  if (OPEN.has(S.sheet)) return { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
+  if (OPEN.has(S.sheet)) return openRoom() < 300 ? { cx: X(326), cy: X(170), R: X(48), s: 48 / 150 } : { cx: X(262), cy: X(274), R: X(110), s: 110 / 150 };
   const d = dayGeom();
   return { cx: X(201), cy: X(d.cy), R: X(d.R), s: d.R / 150 };
 }
+/** design points between the card's top and an open sheet; below 300 the short layout applies */
+const openRoom = () => (sheetTop("add") - X(118)) / U;
+/** where the week's stems stand: higher on short screens, so the averages below them stay visible */
+const weekBase = () => Math.min(690, H / U - 184);
 /** the day view: on short screens (iPhone SE, a Safari tab) the plate shrinks so protein, carbs and fat stay visible */
 function dayGeom() {
   const h = (sheetTop(null) - X(16) - X(118)) / U; // day card height in design points
   const macroY = Math.min(488, h - 58);
-  const R = Math.max(70, Math.min(150, (macroY - 14 - 106) / 2 / 1.04));
-  return { macroY, R, cy: macroY === 488 ? 408 : 118 + 106 + R * 1.04 };
+  const R = Math.max(70, Math.min(150, (macroY - 14 - 114) / 2 / 1.04));
+  return { macroY, R, cy: macroY === 488 ? 408 : 118 + 114 + R * 1.04 };
 }
 /** picture size + offset from centre, as parts of the outer radius */
 function placements(n) {
@@ -143,10 +147,10 @@ function placements(n) {
 }
 function weekDays() { return Array.from({ length: 7 }, (_, i) => addDays(todayIso(), i - 6)); }
 function weekGeom() {
-  const g = goals().kcal || 2000;
+  const g = goals().kcal || 2000, base = weekBase();
   return weekDays().map((d, i) => {
     const k = store.totals(d).kcal;
-    return { date: d, x: 60 + i * 47, y: Math.max(226, 690 - (420 * k) / g), kcal: k };
+    return { date: d, x: 60 + i * 47, y: Math.max(226, base - ((base - 270) * k) / g), kcal: k };
   });
 }
 
@@ -275,6 +279,7 @@ function render() {
   app.dataset.open = OPEN.has(S.sheet) ? "1" : "0";
   app.dataset.sheet = S.sheet || "none";
   app.dataset.week = S.week ? "1" : "0";
+  app.dataset.room = openRoom() >= 300 ? "full" : openRoom() >= 168 ? "short" : "tiny";
 
   // title + switch
   title.textContent = S.week ? "Last 7 days" : isToday ? "Today" : new Date(date + "T12:00").toLocaleDateString("en-US", { weekday: "long" });
@@ -283,6 +288,7 @@ function render() {
 
   // card
   card.style.setProperty("--macro-y", dayGeom().macroY);
+  card.style.setProperty("--week-macro-y", weekBase() - 36);
   card.style.height = cardHeight() + "px";
 
   // numbers
@@ -362,7 +368,7 @@ function slotRect(date, key) {
 }
 
 function drawWeek() {
-  const w = weekGeom(), g = goals();
+  const w = weekGeom(), g = goals(), base = weekBase();
   if (!weekEl.firstChild) {
     weekEl.append(svg("svg", { class: "wsvg" }));
   }
@@ -372,7 +378,7 @@ function drawWeek() {
   weekEl.querySelectorAll(".wday").forEach((x) => x.remove());
   w.forEach((d, i) => {
     const gp = svg("g", { class: "wcol", style: `--i:${i}` });
-    gp.append(svg("rect", { x: d.x - 2, y: d.y + 25, width: 4, height: Math.max(0, 690 - d.y - 25), rx: 2, class: "stem" }));
+    gp.append(svg("rect", { x: d.x - 2, y: d.y + 25, width: 4, height: Math.max(0, base - d.y - 25), rx: 2, class: "stem" }));
     const tot = store.totals(d.date);
     gp.append(svg("circle", { cx: d.x, cy: d.y, r: 21.5, class: "wdisc" }));
     [["p", 17.3, "var(--protein)"], ["c", 13, "var(--carbs)"], ["f", 8.7, "var(--fat)"]].forEach(([k, r, col]) => {
@@ -381,10 +387,10 @@ function drawWeek() {
       if (v > 0.5) gp.append(svg("circle", { cx: d.x, cy: d.y, r, style: `stroke:${col}`, class: "warc", pathLength: 100, "stroke-dasharray": `${v} 100`, transform: `rotate(-90 ${d.x} ${d.y})` }));
     });
     s.append(gp);
-    const lab = h("button", { class: "wday t13" + (d.date === todayIso() ? " today" : ""), style: `left:${X(d.x - 16 - 23.5)}px;top:${X(d.y - 118 - 25)}px;height:${X(690 - d.y + 25 + 30)}px;width:${X(47)}px;--i:${i}`,
+    const lab = h("button", { class: "wday t13" + (d.date === todayIso() ? " today" : ""), style: `left:${X(d.x - 16 - 23.5)}px;top:${X(d.y - 118 - 25)}px;height:${X(base - d.y + 25 + 30)}px;width:${X(47)}px;--i:${i}`,
       "aria-label": new Date(d.date + "T12:00").toLocaleDateString("en-US", { weekday: "long" }) + `, ${fmt(d.kcal)} kcal`,
       onclick: () => openDay(d.date) },
-      h("span", { style: `top:${X(690 - d.y + 25 + 20 - 9)}px` }, new Date(d.date + "T12:00").toLocaleDateString("en-US", { weekday: "short" })));
+      h("span", { style: `top:${X(base - d.y + 25 + 20 - 9)}px` }, new Date(d.date + "T12:00").toLocaleDateString("en-US", { weekday: "short" })));
     weekEl.append(lab);
   });
 }
@@ -740,7 +746,11 @@ async function boot() {
   requestAnimationFrame(() => app.classList.add("ready"));
   on("entries", () => { render(); if (S.sheet === "list") drawList(); });
   on("kv", () => render());
-  addEventListener("resize", () => { app.classList.add("noanim"); render(); requestAnimationFrame(() => app.classList.remove("noanim")); });
+  const relayout = () => { app.classList.add("noanim"); render(); requestAnimationFrame(() => app.classList.remove("noanim")); };
+  addEventListener("resize", relayout);
+  // iOS reports the status bar's height only after a home-screen launch has drawn, without a resize event.
+  // #app then changes height; without this the sheet keeps its old place and hangs off the bottom of the screen.
+  new ResizeObserver(() => { if (app.clientHeight !== H) relayout(); }).observe(app);
   // a new day starts empty: check when the app comes back
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !S.week && S.date !== todayIso() && !S.sheet) { S.date = todayIso(); render(); } });
   window.__plate = { S, render, store, openAdd, openEdit, openList, openSearch, setWeek, openDay, plateFood, now };

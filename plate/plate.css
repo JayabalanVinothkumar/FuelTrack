@@ -44,7 +44,7 @@ button:disabled { cursor: default; }
 .noanim *, .noanim { transition: none !important; }
 
 /* ---------- top ---------- */
-.title { color: var(--on); position: absolute; left: calc(var(--u) * 24); top: calc(var(--u) * 86); transform: translateY(-50%); white-space: nowrap; transition: opacity var(--fade); }
+.title { color: var(--on); position: absolute; left: calc(var(--u) * 24); top: calc(var(--u) * 83); transform: translateY(-50%); white-space: nowrap; transition: opacity var(--fade); }
 .switch { position: absolute; left: calc(var(--u) * 236); top: calc(var(--u) * 62); width: calc(var(--u) * 150); height: calc(var(--u) * 44);
   border-radius: 99px; background: var(--switch); display: grid; grid-template-columns: 1fr 1fr; transition: opacity var(--fade); }
 .switch button { position: relative; z-index: 1; height: 100%; color: var(--on); transition: color .2s; }
@@ -90,11 +90,16 @@ button:disabled { cursor: default; }
 .macro .dot { width: calc(var(--u) * 12); height: calc(var(--u) * 12); border-radius: 50%; border: calc(var(--u) * 2) solid #E9ECEB; }
 .macro.m1 { --mx: 62; } .macro.m2 { --mx: 185; } .macro.m3 { --mx: 308; }
 .card .macro { --my: var(--macro-y, 488); }
-[data-week="1"] .card .macro { --my: 654; }
+[data-week="1"] .card .macro { --my: var(--week-macro-y, 654); }
 [data-open="1"] .macro { --tx: 0%; --mx: 20 !important; align-items: flex-start; }
 [data-open="1"] .macro.m1 { --my: 132; }
 [data-open="1"] .macro.m2 { --my: 186; }
 [data-open="1"] .macro.m3 { --my: 240; }
+/* short screens with a sheet open: a small plate beside the number, protein / carbs / fat in one row below it */
+[data-open="1"]:not([data-room="full"]) .card .macro { --my: 116; }
+[data-open="1"]:not([data-room="full"]) .macro.m2 { --mx: 143 !important; }
+[data-open="1"]:not([data-room="full"]) .macro.m3 { --mx: 266 !important; }
+[data-open="1"][data-room="tiny"] .macro, [data-open="1"][data-room="tiny"] .waterline { opacity: 0; pointer-events: none; }
 
 /* the plate */
 .plate { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; }
@@ -249,3 +254,4 @@ button:disabled { cursor: default; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: calc(var(--u) * 40); padding: 0 calc(var(--u) * 16); border-radius: 99px; background: var(--fill); color: var(--ink); scroll-snap-align: center; transition: background .2s, color .2s; }
 .chip.on { background: var(--btn); color: var(--on-btn); }
+[data-open="1"]:not([data-room="full"]) .pf .count { opacity: 0; }
