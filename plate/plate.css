@@ -149,7 +149,7 @@ button:disabled { cursor: default; }
 .sheet.dragging { transition: none !important; }
 .grabzone { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 80); }
 .pane { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--fade) linear; }
-[data-sheet="none"] .pday, [data-sheet="add"] .pedit, [data-sheet="edit"] .pedit, [data-sheet="water"] .pedit, [data-sheet="exercise"] .pedit, [data-sheet="list"] .plist, [data-sheet="search"] .psearch, [data-sheet="menu"] .pmenu { opacity: 1; pointer-events: auto; }
+[data-sheet="none"] .pday, [data-sheet="add"] .pedit, [data-sheet="edit"] .pedit, [data-sheet="water"] .pedit, [data-sheet="exercise"] .pedit, [data-sheet="list"] .plist, [data-sheet="photo"] .pphoto, [data-sheet="search"] .psearch, [data-sheet="menu"] .pmenu { opacity: 1; pointer-events: auto; }
 .round { position: absolute; width: calc(var(--u) * 44); height: calc(var(--u) * 44); border-radius: 50%; background: var(--fill); display: grid; place-items: center; }
 .round svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
 .round:disabled svg { stroke: var(--off); }
@@ -160,12 +160,15 @@ button:disabled { cursor: default; }
 /* day pane */
 .field { position: absolute; left: calc(var(--u) * 18); top: calc(var(--u) * 18); width: calc(var(--u) * 350); height: calc(var(--u) * 48);
   border-radius: 99px; background: var(--fill); text-align: left; }
-.field { width: calc(var(--u) * 238); }
-.has-undo .field { width: calc(var(--u) * 152); }
-.mag { position: absolute; left: calc(var(--u) * 27); top: 50%; transform: translate(-50%, -50%); width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
+.field { width: calc(var(--u) * 182); }
+/* Undo needs the room: "Add a food" shrinks to its magnifier for those five seconds */
+.has-undo .field { width: calc(var(--u) * 48); }
+.field .ph { transition: opacity var(--fade); white-space: nowrap; }
+.has-undo .field .ph { opacity: 0; }
+.mag { position: absolute; left: calc(var(--u) * 24); top: 50%; transform: translate(-50%, -50%); width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
 .mag svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--grey); stroke-width: 2; stroke-linecap: round; }
 .field .ph { position: absolute; left: calc(var(--u) * 46); top: 50%; transform: translateY(-50%); color: var(--grey); font-weight: 400; letter-spacing: 0; }
-.undo { position: absolute; left: calc(var(--u) * 178); top: calc(var(--u) * 18); width: calc(var(--u) * 78); height: calc(var(--u) * 48); border-radius: 99px;
+.undo { position: absolute; left: calc(var(--u) * 74); top: calc(var(--u) * 18); width: calc(var(--u) * 126); height: calc(var(--u) * 48); border-radius: 99px;
   background: var(--fill); opacity: 0; pointer-events: none; transition: opacity var(--fade); }
 .has-undo .undo { opacity: 1; pointer-events: auto; }
 .quick { position: absolute; left: 0; right: 0; top: calc(var(--u) * 85); height: calc(var(--u) * 58); }
@@ -225,6 +228,30 @@ button:disabled { cursor: default; }
 .cancel { position: absolute; left: calc(var(--u) * 336); top: calc(var(--u) * 42); transform: translate(-50%, -50%); height: calc(var(--u) * 44); padding: 0 calc(var(--u) * 6); font-weight: 400; }
 .psearch .empty { top: calc(var(--u) * 163); }
 
+/* photo of a meal */
+.camin { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.dayb.cam.busy::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: calc(var(--u) * 2.5) solid transparent; border-top-color: var(--btn); animation: spin .9s linear infinite; }
+.dayb.cam.alert::after { content: ""; position: absolute; right: 0; top: 0; width: calc(var(--u) * 12); height: calc(var(--u) * 12); border-radius: 50%; background: var(--run); }
+@keyframes spin { to { transform: rotate(1turn); } }
+.shot { position: absolute; left: calc(var(--u) * 115); top: calc(var(--u) * 41); width: calc(var(--u) * 156); height: calc(var(--u) * 156); border-radius: calc(var(--u) * 32); overflow: hidden; background: var(--fill); }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot .iconart svg { fill: none; stroke: var(--grey); width: 40%; height: 40%; }
+.phtitle { position: absolute; left: calc(var(--u) * 24); right: calc(var(--u) * 24); top: calc(var(--u) * 222); transform: translateY(-50%); text-align: center; }
+.phsub { position: absolute; left: calc(var(--u) * 36); right: calc(var(--u) * 36); top: calc(var(--u) * 242); text-align: center; line-height: 1.35; max-height: 5.4em; overflow-y: auto; }
+.pphoto[data-state="working"] .shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.5) 50%, transparent 70%) 0 0 / 250% 100%; animation: sheen 1.5s linear infinite; }
+@keyframes sheen { from { background-position: 125% 0; } to { background-position: -45% 0; } }
+@media (prefers-reduced-motion: reduce) { .pphoto .shot::after { animation: none !important; opacity: 0; } .dayb.cam.busy::after { animation-duration: 3s; } }
+.phbtns .btn { display: grid; place-items: center; left: calc(var(--u) * 138); width: calc(var(--u) * 230); }
+.phbtns .btn.grey { left: calc(var(--u) * 18); width: calc(var(--u) * 112); }
+.phbtns .btn:only-child { left: calc(var(--u) * 18); width: calc(var(--u) * 350); }
+/* once the foods are known the photo moves aside for the list */
+.pphoto[data-state="done"] .shot { left: calc(var(--u) * 20); top: calc(var(--u) * 18); width: calc(var(--u) * 64); height: calc(var(--u) * 64); border-radius: calc(var(--u) * 27); }
+.pphoto[data-state="done"] .phtitle { left: calc(var(--u) * 98); right: calc(var(--u) * 76); top: calc(var(--u) * 39); text-align: left; }
+.pphoto[data-state="done"] .phsub { left: calc(var(--u) * 98); right: calc(var(--u) * 76); top: calc(var(--u) * 52); text-align: left; }
+.phrows { top: calc(var(--u) * 94); bottom: auto; height: calc(var(--u) * 240); padding-bottom: 0; }
+.pphoto:not([data-state="done"]) .phrows { display: none; }
+.phnote { padding: calc(var(--u) * 6) calc(var(--u) * 24) calc(var(--u) * 12); line-height: 1.4; }
+
 /* flying pictures */
 .flylayer { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .flyer { position: absolute; will-change: transform; }
@@ -236,8 +263,9 @@ button:disabled { cursor: default; }
 
 .rt.menu { left: calc(var(--u) * 24); right: calc(var(--u) * 60); }
 
-/* water and exercise: two round buttons next to "Add a food", opening the same kind of sheet as a food */
+/* photo, water and exercise: round buttons next to "Add a food", opening the same kind of sheet as a food */
 .dayb { top: calc(var(--u) * 20); width: calc(var(--u) * 44); height: calc(var(--u) * 44); }
+.dayb.cam { left: calc(var(--u) * 210); }
 .dayb.water { left: calc(var(--u) * 266); } .dayb.exer { left: calc(var(--u) * 322); }
 .dayb svg { width: calc(var(--u) * 22); height: calc(var(--u) * 22); stroke-width: 1.7; stroke-linejoin: round; }
 .dayb.water svg { fill: var(--blue); stroke: var(--blue); }

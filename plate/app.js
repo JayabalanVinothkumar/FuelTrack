@@ -9,6 +9,9 @@ import { migrateFromClassic, migrateExtrasFromClassic } from "../studio/src/core
 import { ALL, plateFood, artFor, groupKey, displayName, DEFAULT_QUICK } from "./foods.js";
 import { Roll } from "./roll.js";
 import * as life from "../studio/src/core/life.js";
+import { shrink } from "../studio/src/core/shrink.js";
+import * as agent from "../studio/src/ai/agent.js";
+import { chain, status, clearCooldowns } from "../studio/src/ai/providers.js";
 import { seedDemo } from "./demo.js";
 import { ensureImage, generatorReady } from "../studio/src/ai/images.js";
 
@@ -44,15 +47,17 @@ const ICON = {
   more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><path d="M12 3.5c3.1 3.9 5.8 7.1 5.8 10.3a5.8 5.8 0 0 1-11.6 0C6.2 10.6 8.9 7.4 12 3.5z"/></svg>',
   run: '<svg viewBox="0 0 24 24"><circle cx="14.5" cy="4.6" r="1.9"/><path d="M8.5 20.5l2.6-5.2 3 2.2V21M7 11.2l3-3.4 3.4.6 2 3 2.9 1.2M11.1 15.3l1.6-4.6"/></svg>',
+  camera: '<svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.2-1.6c.3-.4.8-.6 1.3-.6h2.6c.5 0 1 .2 1.3.6L15.8 6h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.4" r="3.4"/></svg>',
   clear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="fill"/><path d="M9 9l6 6M15 9l-6 6" class="x"/></svg>',
 };
 
 // ---------- state ----------
 const S = {
   date: null, week: false,
-  sheet: null,              // null (day) | "add" | "edit" | "list" | "search"
+  sheet: null,              // null (day) | "add" | "edit" | "list" | "search" | "water" | "exercise" | "photo" | "menu"
   draft: null,              // { food, qty, time, entryId, origin, per, portion }
   undo: null, undoTimer: 0,
+  photo: null,              // { state: "setup" | "working" | "done" | "failed", shot, date, ids, msgs, note }
 };
 let U = 1, H = 874;
 const appTop = () => app.getBoundingClientRect().top; // design y 0 on screen (the status bar may be above it)
@@ -65,7 +70,7 @@ const ACTS = [["Walking", "Walking (moderate)"], ["Brisk walk", "Walking (brisk)
   ["Swimming", "Swimming (moderate)"], ["HIIT", "HIIT"], ["Dancing", "Dancing"], ["Housework", "Housework"]]
   .map(([label, name]) => ({ label, name, met: life.EXERCISES.find((e) => e[0] === name)[1] }));
 const waterGoal = () => store.goals().water || 8;
-const OPEN = new Set(["add", "edit", "list", "water", "exercise"]);
+const OPEN = new Set(["add", "edit", "list", "water", "exercise", "photo"]);
 
 // ---------- data ----------
 const lines = (d) => store.entries(d).slice().sort((a, b) => a.ts - b.ts);
@@ -208,7 +213,10 @@ const undoBtn = h("button", { class: "undo t15", onclick: () => doUndo() }, "Und
 const quickRow = h("div", { class: "quick" });
 const waterBtn = h("button", { class: "round dayb water", "aria-label": "Add water", html: ICON.drop, onclick: () => openWater() });
 const exBtn = h("button", { class: "round dayb exer", "aria-label": "Add exercise", html: ICON.run, onclick: () => openExercise() });
-paneDay.append(fieldBtn, undoBtn, waterBtn, exBtn, quickRow);
+// "capture" opens the iPhone camera at once; pictures from the library go through Studio (⋯ → Photo of a meal)
+const camIn = h("input", { type: "file", accept: "image/*", capture: "environment", class: "camin", tabindex: "-1", "aria-hidden": "true" });
+const camBtn = h("button", { class: "round dayb cam", "aria-label": "Photograph your meal", html: ICON.camera, onclick: () => openCamera() });
+paneDay.append(fieldBtn, undoBtn, camBtn, waterBtn, exBtn, quickRow, camIn);
 
 const paneEdit = h("div", { class: "pane pedit" });
 const timeIn = h("input", { type: "time", class: "time t17", "aria-label": "Time" });
@@ -229,6 +237,14 @@ const paneList = h("div", { class: "pane plist" });
 const listTitle = h("div", { class: "ltitle t20" });
 const listRows = h("div", { class: "rows" });
 paneList.append(listTitle, closeBtn(), listRows);
+
+const panePhoto = h("div", { class: "pane pphoto" });
+const shotEl = h("div", { class: "shot" });
+const phTitle = h("div", { class: "phtitle t20", role: "status" });
+const phSub = h("div", { class: "phsub t15 grey" });
+const phRows = h("div", { class: "rows phrows" });
+const phBtns = h("div", { class: "phbtns" });
+panePhoto.append(shotEl, phTitle, phSub, phRows, phBtns, closeBtn());
 
 const paneSearch = h("div", { class: "pane psearch" });
 const sIn = h("input", { type: "search", class: "sin t17", placeholder: "Add a food", autocomplete: "off", autocorrect: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "search", "aria-label": "Search foods" });
@@ -254,7 +270,7 @@ paneMenu.append(h("div", { class: "ltitle t20" }, "More"), closeBtn(),
   h("div", { class: "rows" }, ...MENU.map(([t, d, href]) => h("a", { class: "row", href },
     h("span", { class: "rt menu" }, h("span", { class: "t17 rn" }, t), h("span", { class: "t13 grey" }, d)),
     h("span", { class: "rchev", html: ICON.chev })))));
-sheet.append(grab, paneDay, paneEdit, paneList, paneSearch, paneMenu);
+sheet.append(grab, paneDay, paneEdit, paneList, panePhoto, paneSearch, paneMenu);
 const fly = h("div", { class: "flylayer" });
 app.append(title, menuBtn, sw, card, sheet, fly);
 
@@ -268,11 +284,11 @@ function foodPic(art, name, dish) {
   if (art) return pic(art, name);
   const rec = dish && store.peekImage(dish);
   if (isPhoto(rec)) return dishPic(rec, name);
-  if (dish && !looked.has(dish)) { looked.add(dish); store.getImage(dish).then((r) => showPhoto(dish, r)); }
+  if (dish && !looked.has(dish)) { looked.add(dish); store.getImage(dish).then((r) => showDishPic(dish, r)); }
   return h("span", { class: "nameart t13", "data-dish": dish }, name);
 }
 /** a dish's picture is there (or was replaced): put it everywhere the dish is on screen */
-function showPhoto(dish, rec) {
+function showDishPic(dish, rec) {
   if (!isPhoto(rec)) return;
   document.querySelectorAll(`[data-dish="${CSS.escape(dish)}"]`).forEach((el) => el.replaceWith(dishPic(rec, el.alt || el.textContent)));
 }
@@ -421,6 +437,10 @@ function drawDayPane() {
     els.forEach((b) => { if (!b.parentNode) quickRow.append(b); });
   }
   app.classList.toggle("has-undo", !!S.undo);
+  const ps = S.photo?.state;
+  camBtn.classList.toggle("busy", ps === "working");
+  camBtn.classList.toggle("alert", ps === "failed");
+  camBtn.setAttribute("aria-label", ps === "working" ? "Your photo is being read" : ps === "failed" ? "Your photo couldn't be read" : "Photograph your meal");
 }
 function quickBtn(id) {
   const f = plateFood(id);
@@ -600,6 +620,7 @@ function closeSheet() {
   const from = (kind === "add" || kind === "edit") ? heroRect() : null;
   document.activeElement?.blur?.();
   S.draft = null; S.sheet = null;
+  if (kind === "photo" && S.photo?.state !== "working") S.photo = null;
   sIn.value = "";
   render();
   if (!from || !d) return;
@@ -609,6 +630,97 @@ function closeSheet() {
   flyTo(from, fieldTarget(), null, { pic: picFor(d), fade: true });
 }
 const picFor = (d) => d.picEl();
+
+// ---------- photo of a meal: the AI companion reads it and logs the foods, without leaving Plate ----------
+const aiReady = () => chain().some((c) => { const s = status(c.id); return c.on && (s.ok || s.cool); });
+function openCamera() {
+  tap();
+  // a photo is still being read, or failed while its sheet was closed: show that one first
+  if (S.photo?.state === "working" || S.photo?.state === "failed") return showPhoto();
+  // say what is missing before the picture is taken, not after
+  if (!aiReady() || !navigator.onLine) { S.photo = { state: "setup", offline: !navigator.onLine }; return showPhoto(); }
+  camIn.click();
+}
+function showPhoto() { S.sheet = "photo"; drawPhoto(); render(); }
+camIn.addEventListener("change", async () => {
+  const f = camIn.files[0]; camIn.value = ""; if (!f) return;
+  const p = S.photo = { state: "working", date: S.date, shot: null, ids: [], msgs: [], note: "" };
+  showPhoto();
+  try { p.shot = await shrink(f); } catch { return photoFailed(p, "This picture can't be opened", "Try taking it again."); }
+  readPhoto(p);
+});
+async function readPhoto(p) {
+  p.state = "working"; p.note = "";
+  if (S.photo === p && S.sheet === "photo") drawPhoto();
+  render();
+  const before = new Set(store.messages(p.date).map((m) => m.id));
+  await agent.send(p.date, { imageData: p.shot.data, imageThumb: p.shot.thumb });
+  const fresh = store.messages(p.date).filter((m) => !before.has(m.id)), reply = fresh.find((m) => m.role === "assistant");
+  p.msgs = fresh.map((m) => m.id);
+  p.ids = (reply?.entryIds || []).filter((id) => store.entry(id));
+  if (p.ids.length) {
+    p.state = "done"; p.note = reply.via ? reply.text : ""; success();
+    if (S.sheet === "photo") drawPhoto(); else { S.photo = null; setUndo({ op: "photo", ids: p.ids }); }
+    return render();
+  }
+  if (reply?.via) return photoFailed(p, "No food added", reply.text);
+  if (!navigator.onLine) return photoFailed(p, "You're offline", "Try again when you have internet.");
+  const rejected = chain().some((c) => c.on && status(c.id).txt === "key rejected");
+  photoFailed(p, "Couldn't read the photo", rejected ? "An AI key was rejected. Check your keys in settings." : "The AI service didn't answer. Try again in a moment.", rejected);
+}
+function photoFailed(p, title, text, settings = false) {
+  Object.assign(p, { state: "failed", title, text, settings });
+  if (!S.sheet && !S.week) return showPhoto();
+  if (S.sheet === "photo") drawPhoto();
+  render();
+}
+function retryPhoto() {
+  const p = S.photo;
+  p.msgs.forEach((id) => store.deleteMessage(id)); // the failed try shouldn't stay in Fuel's chat
+  clearCooldowns();
+  readPhoto(p);
+}
+function removePhotoFoods() {
+  const gone = S.photo.ids.map((id) => store.entry(id)).filter(Boolean).map((e) => ({ ...e }));
+  setUndo({ op: "removeAll", gone });
+  S.photo = null; S.sheet = null;
+  gone.forEach((e) => store.deleteEntry(e.id));
+  render();
+}
+function drawPhoto() {
+  const p = S.photo; if (!p) return;
+  const btn = (label, cls, onclick) => h("button", { class: `btn t17 ${cls}`, onclick }, label);
+  const link = (label, cls, href) => h("a", { class: `btn t17 ${cls}`, href }, label);
+  panePhoto.dataset.state = p.state;
+  shotEl.replaceChildren(p.shot ? pic(p.shot.thumb, "Your photo") : h("span", { class: "iconart", html: ICON.camera }));
+  phRows.replaceChildren();
+  if (p.state === "setup") {
+    phTitle.textContent = p.offline ? "You're offline" : "Photos need an AI key";
+    phSub.textContent = p.offline ? "Reading a photo needs internet. Add a food works without it." : "Add one in Studio's settings and Plate can work out the calories from a photo.";
+    phBtns.replaceChildren(p.offline ? btn("OK", "main", () => closeSheet()) : link("Open settings", "main", "studio/?open=settings"));
+  } else if (p.state === "working") {
+    phTitle.textContent = "Looking at your meal";
+    phSub.textContent = "You can close this. The foods will land on your plate.";
+    phBtns.replaceChildren();
+  } else if (p.state === "failed") {
+    phTitle.textContent = p.title; phSub.textContent = p.text;
+    phBtns.replaceChildren(p.settings ? link("Settings", "grey", "studio/?open=settings") : btn("New photo", "grey", () => { S.photo = null; closeSheet(); openCamera(); }),
+      p.shot ? btn("Try again", "main", () => retryPhoto()) : btn("Close", "main", () => closeSheet()));
+  } else {
+    const es = p.ids.map((id) => store.entry(id)).filter(Boolean);
+    phTitle.textContent = `Added ${es.length} ${es.length === 1 ? "food" : "foods"}`;
+    phSub.textContent = `${fmt(es.reduce((a, e) => a + e.kcal, 0))} kcal`;
+    phRows.replaceChildren(...es.map((e) => {
+      const name = displayName(e);
+      const row = h("button", { class: "row", onclick: () => openEdit(e.id, row) },
+        h("span", { class: "rt menu" }, h("span", { class: "t17 rn" }, name), h("span", { class: "t13 grey" }, `${fmt(e.amount)} ${e.unit}`)),
+        h("span", { class: "t15 grey rk" }, `${fmt(e.kcal)} kcal`),
+        h("span", { class: "rchev", html: ICON.chev }));
+      return row;
+    }), p.note ? h("div", { class: "phnote t13 grey" }, p.note) : "");
+    phBtns.replaceChildren(btn("Remove", "grey", () => removePhotoFoods()), btn("Done", "main", () => closeSheet()));
+  }
+}
 
 // ---------- list ("Eaten today") ----------
 function openList() {
@@ -689,6 +801,8 @@ function doUndo() {
   const u = S.undo; if (!u) return;
   tap();
   if (u.op === "add") store.deleteEntry(u.id);
+  if (u.op === "photo") u.ids.forEach((id) => store.deleteEntry(id));
+  if (u.op === "removeAll") u.gone.forEach((e) => store.addEntry(e));
   if (u.op === "remove") store.addEntry(u.before);
   if (u.op === "edit") store.updateEntry(u.before.id, u.before);
   if (u.op === "water") life.setWater(u.date, life.dayInfo(u.date).water - u.n);
@@ -761,7 +875,7 @@ async function boot() {
   requestAnimationFrame(() => app.classList.add("ready"));
   on("entries", () => { render(); if (S.sheet === "list") drawList(); });
   on("kv", () => render());
-  on("image", ({ key, rec }) => showPhoto(key, rec));
+  on("image", ({ key, rec }) => showDishPic(key, rec));
   const relayout = () => { app.classList.add("noanim"); render(); requestAnimationFrame(() => app.classList.remove("noanim")); };
   addEventListener("resize", relayout);
   // iOS reports the status bar's height only after a home-screen launch has drawn, without a resize event.

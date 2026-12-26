@@ -1,6 +1,6 @@
 // Offline cache for FuelTrack (Plate). Bump VERSION on every release.
 // Studio (/studio/) and the classic app (/classic/) have their own workers.
-const VERSION = "plate-1.2.3";
+const VERSION = "plate-1.3.1";
 const SHELL = [
   "./",
   "./index.html",
@@ -18,9 +18,10 @@ const SHELL = [
   "./studio/src/core/bus.js",
   "./studio/src/core/util.js", "./studio/src/core/life.js",
   "./studio/src/core/migrate.js",
+  "./studio/src/core/shrink.js",
   "./studio/src/data/foods.js",
-  "./studio/src/ai/images.js",
-  "./studio/src/ai/matte.js",
+  "./studio/src/ai/agent.js", "./studio/src/ai/providers.js", "./studio/src/ai/tools.js",
+  "./studio/src/ai/local.js", "./studio/src/ai/images.js", "./studio/src/ai/matte.js",
   "./food/banana.webp",
   "./food/chapati.webp",
   "./food/chicken-65.webp",

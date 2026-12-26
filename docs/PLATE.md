@@ -17,11 +17,20 @@ A steel thali on a banana leaf, to match the South Indian food pictures.
 - Short screens (iPhone SE, a Safari tab) get a smaller plate, so protein, carbs and fat stay visible; the week chart and the card above an open sheet shrink too. Wide screens show a centred phone-width column.
 
 ## Water and exercise
-Two round buttons next to "Add a food" (blue drop, red runner) open the same kind of sheet as a food:
+Two of the round buttons next to "Add a food" (blue drop, red runner) open the same kind of sheet as a food:
 - Water: 1–9 glasses (250 ml each), Add, Undo. The card shows "2 of 8 glasses of water".
 - Exercise: pick an activity, set the minutes (steps of 5, then 10 above an hour); burn is worked out from your weight.
   Burned calories add to the day: "kcal left of 2,333" on a 2,100 goal after 233 burned.
 Stored by Studio's `life.js`, so Studio's day sheet, progress and AI see the same numbers.
+
+## Photo of a meal
+The camera button next to "Add a food" opens the iPhone camera at once. Studio's companion (`ai/agent.js`) then reads the
+picture inside Plate and logs the foods to the day on screen; the sheet lists them, with Remove, and a tap changes one.
+- It needs an AI key and internet, and says so before the camera opens.
+- The sheet can be closed while it reads: the button shows a spinner, the foods land on the plate, and Undo appears.
+- If it fails, the photo is kept for "Try again".
+- The photo and the reply also stand in Studio's chat for that day. For a picture from the library use ⋯ → Photo of a meal.
+- Test: `tests/flow_photo.py`.
 
 ## Food pictures
 17 dishes from two ChatGPT sheets (`food-sheet-1/2`), cut out with rembg (isnet), pale bowl rims masked from a

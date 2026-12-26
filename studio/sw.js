@@ -1,10 +1,10 @@
 // Offline cache for FuelTrack Studio. Bump VERSION on every release.
-const VERSION = "fuel-studio-3.4.0";
+const VERSION = "fuel-studio-3.5.0";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./styles/tokens.css", "./styles/base.css", "./styles/glass.css", "./styles/thread.css", "./styles/grid.css", "./styles/sheet.css", "./styles/panels.css",
   "./src/main.js",
-  "./src/core/store.js", "./src/core/bus.js", "./src/core/util.js", "./src/core/spring.js", "./src/core/gestures.js", "./src/core/migrate.js", "./src/core/keys.js", "./src/core/life.js",
+  "./src/core/store.js", "./src/core/bus.js", "./src/core/util.js", "./src/core/spring.js", "./src/core/gestures.js", "./src/core/migrate.js", "./src/core/keys.js", "./src/core/life.js", "./src/core/shrink.js",
   "./src/data/foods.js",
   "./src/ai/providers.js", "./src/ai/tools.js", "./src/ai/agent.js", "./src/ai/local.js", "./src/ai/images.js", "./src/ai/matte.js",
   "./src/gl/gl.js", "./src/gl/backdrop.js", "./src/gl/fx.js", "./src/gl/lens.js",
