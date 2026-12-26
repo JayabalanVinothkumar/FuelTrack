@@ -5,7 +5,7 @@ from io import BytesIO
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
-URL = f"http://localhost:{os.environ.get('PORT', 8791)}/index.html?nosw&demo=reset"
+URL = f"http://localhost:{os.environ.get('PORT', 8791)}/plate.html?nosw&demo=reset"
 im = Image.new("RGB", (1600, 1200), (52, 110, 60)); d = ImageDraw.Draw(im)
 d.ellipse([350, 150, 1250, 1050], fill=(225, 228, 226)); d.ellipse([520, 330, 860, 640], fill=(250, 246, 232)); d.ellipse([800, 560, 1080, 830], fill=(205, 120, 40))
 buf = BytesIO(); im.save(buf, "JPEG"); SHOT = {"name": "meal.jpg", "mimeType": "image/jpeg", "buffer": buf.getvalue()}

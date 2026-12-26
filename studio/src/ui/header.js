@@ -6,8 +6,8 @@ import { dayTitle, daySub, r0 } from "../core/util.js";
 import { spring, SPRINGS, pressable } from "../core/spring.js";
 import { energy } from "../core/life.js";
 
-/** the main screen the person came from: the old one or the new design */
-const home = () => { try { return sessionStorage.getItem("home") === "next.html" ? "next.html" : ""; } catch { return ""; } };
+/** the main screen the person came from: the tiffin design or the older Plate */
+const home = () => { try { return sessionStorage.getItem("home") === "plate.html" ? "plate.html" : ""; } catch { return ""; } };
 export function createHeader(root, { onGrid, onGauge, onToday }) {
   const gridBtn = h("button", { class: "glass glass-btn", "aria-label": "All meals", onclick: onGrid }, icon("grid"));
   const flip = h("div", { class: "flip" }, h("div", { class: "t" }), h("div", { class: "s" }));

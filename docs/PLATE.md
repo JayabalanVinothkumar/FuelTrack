@@ -3,11 +3,12 @@
 Built from the "Plate" spec (10 screens, 402 × 874 pt design). It answers one question: how much can I still eat today?
 
 ## Where things live
-- `/` → Plate (`index.html`, `plate/`, `food/`, `sw.js`). Day, add/change sheet, "Eaten today", search, week.
+- `/` → the tiffin design (`index.html`, `next/`): Today and Add, the first screen since plate-1.5.0. Progress and Activity are placeholders.
+  Tones are made in `next/sound.js`. Test: `tests/flow_next.py`. `/next.html` only forwards here.
+- `/plate.html` → Plate, the older main screen (`plate/`). Day, add/change sheet, "Eaten today", search, week, in-app camera.
+  Opened from the tiffin design's menu; still the only place with past days.
 - `/studio/` → FuelTrack Studio v3 (AI chat with Fuel, photo, barcode, water, exercise, weight, goals, progress, settings, keys file).
   Reached from Plate's search: the "Fuel" row at the top, or "Ask Fuel instead" when nothing matches.
-- `/next.html` → the tiffin design (`next/`): Today and Add. Opened from Plate's ⋯ menu; its own menu leads back. Progress and Activity are
-  placeholders, and past days are only in Plate. Tones are made in `next/sound.js`. Test: `tests/flow_next.py`.
 - `/classic/` → the original v2 app.
 All three share the same diary on the phone (IndexedDB `fueltrack-studio`), so food logged anywhere shows everywhere.
 

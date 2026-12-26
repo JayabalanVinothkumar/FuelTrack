@@ -1,5 +1,7 @@
 # FuelTrack
 
+**Tiffin design**: the first screen. A tiffin box fills with protein, carbs and fat as you add food (`next/`). The older screen, below, is at `/plate.html`.
+
 **v4 "Plate"**: one clean screen that answers *how much can I still eat today?* Rings for protein, carbs and fat
 around a plate with studio pictures of what you ate, a quick row of your five usual dishes, search across 280+ foods,
 and a week view. See `docs/PLATE.md`.
