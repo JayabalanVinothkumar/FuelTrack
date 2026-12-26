@@ -1,4 +1,5 @@
-// FuelTrack, the tiffin design: Today and Add. Uses the same diary as Plate and Studio.
+// FuelTrack, the tiffin design. This file: Today, Add and the sheets. Progress, Activity, photo and setup have their own files.
+// Uses the same diary as Plate and Studio.
 import * as store from "../studio/src/core/store.js";
 import { on } from "../studio/src/core/bus.js";
 import { uid, iso, addDays, mealFor, r1 } from "../studio/src/core/util.js";
@@ -10,6 +11,10 @@ import { seedDemo } from "../plate/demo.js";
 import { Spring, Roll, toss, RM } from "./motion.js";
 import { Tiffin } from "./tiffin.js";
 import { play, wake, setSound } from "./sound.js";
+import { makeProgress } from "./progress.js";
+import { makeActivity } from "./activity.js";
+import { makePhoto } from "./photo.js";
+import { openSetup } from "./setup.js";
 
 const Q = new URLSearchParams(location.search);
 const PREVIEW = !!window.FUELTRACK_PREVIEW; // the shared preview: sample diary, and no Studio beside it
@@ -33,6 +38,7 @@ const P = {
   home: '<path d="M4 11.5 12 4l8 7.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M10 20v-5h4v5"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
   chart: '<path d="M5 20v-7M12 20V5M19 20v-10"/>', run: '<path d="M4 15.5V9l4 2.5 5 .5 7 3.5v3H5.500A1.500 1.500 0 0 1 4 17z"/><path d="M10 12l1.500-2M13 13l1.500-2"/>', more: '<path d="M5 7h14M5 12h14M5 17h9"/>', search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 4.500 4.500"/>',
   cam: '<path d="M4 8.500A1.500 1.500 0 0 1 5.500 7H8l1.500-2.500h5L16 7h2.500A1.500 1.500 0 0 1 20 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500z"/><circle cx="12" cy="13" r="3.300"/>', bar: '<path d="M4 6v12M8 6v12M11 6v12M15 6v12M20 6v12"/>', chat: '<path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 16h-7l-5 4v-4H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 5z"/>',
+  play: '<path d="M8 5.500v13l10-6.500z"/>', cal: '<path d="M5 6.500h14V20H5zM5 11h14M9 4v4M15 4v4"/>',
   leaf: '<path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16zM4 20 14 10"/>', num: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M4 15h16"/>', chev: '<path d="m9 5 7 7-7 7"/>', back: '<path d="m15 5-7 7 7 7"/>', undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.500 5.500 0 0 1 0 11H9"/>',
   Breakfast: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v4M5 10l2 2M19 10l-2 2"/>', Lunch: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>', Snacks: '<path d="M6 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM17 10h1.500a2.500 2.500 0 0 1 0 5H17M9 5V3M13 5V3"/>', Dinner: '<path d="M19 14.500A8 8 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/>',
 };
@@ -77,13 +83,18 @@ function favourites(meal) {
 }
 
 // ---------- state ----------
-const S = { tab: "today", meal: null, open: new Set(), undo: null, leaf: [], held: 0 };
+const S = { tab: "today", meal: null, addDate: null, open: new Set(), undo: null, leaf: [], held: 0 };
 const mealNow = () => mealFor(now());
+const addDate = () => S.addDate || today(); // the day that Add writes to
+const dayName = (d) => new Date(d + "T12:00").toLocaleDateString("en-GB", { weekday: "long" });
+const USUAL_TIME = { Breakfast: 8.5, Lunch: 13, Snacks: 16.5, Dinner: 20 };
+/** now, or for an earlier day the usual time of that meal */
+const addTime = (meal) => { if (!S.addDate) return now().getTime(); const d = new Date(S.addDate + "T00:00"); d.setMinutes(USUAL_TIME[meal] * 60); return d.getTime(); };
 const lines = () => store.entries(today()).filter((e) => !hidden.has(e.id));
 const hidden = new Set(); // logged, but still in the air
-function line(food, qty, meal, ts = now().getTime()) {
+function line(food, qty, meal, ts = addTime(meal)) {
   const per = food.per;
-  return { id: "e" + uid(), date: today(), ts, meal, name: food.fullName, foodId: food.id, amount: food.servingG * qty, unit: food.unit, qty,
+  return { id: "e" + uid(), date: addDate(), ts, meal, name: food.fullName, foodId: food.id, amount: food.servingG * qty, unit: food.unit, qty,
     kcal: r1(per.kcal * qty), p: r1(per.p * qty), c: r1(per.c * qty), f: r1(per.f * qty), dish: dishKey(food.fullName), source: "plate" };
 }
 const share = (kcal) => {
@@ -145,7 +156,7 @@ async function feed(items, tif) {
 function landed(es, tif, title) {
   const kcal = es.reduce((a, e) => a + e.kcal, 0);
   render();
-  toast({ title, text: `${fmt(kcal)} kcal, in ${es[0].meal.toLowerCase()}`, pic: es.length === 1 ? entryPic(es[0]) : null, undo: () => { es.forEach((e) => store.deleteEntry(e.id)); play.unfood(es[0].foodId || es[0].id); } });
+  toast({ title, text: `${fmt(kcal)} kcal, in ${es[0].meal.toLowerCase()}${es[0].date === today() ? "" : " on " + dayName(es[0].date)}`, pic: es.length === 1 ? entryPic(es[0]) : null, undo: () => { es.forEach((e) => store.deleteEntry(e.id)); play.unfood(es[0].foodId || es[0].id); } });
   say(tif === heroT ? heroSay : tif === peekT ? peekSay : leafSay, es.length > 1 ? "A full leaf. Lovely" : pickLine(es[0]));
 }
 const LINES = ["Still warm. Lovely", "In the box it goes", "I saved you none", "Good choice", "More of that, please"];
@@ -172,15 +183,16 @@ function render(first) {
   leftL.textContent = l < 0 ? "Calories over" : "Calories left"; leftR.set(fmt(Math.abs(l)));
   eaten.textContent = `${fmt(t.kcal)} of ${fmt(g.kcal + burn)} eaten`;
   for (const m of MAC) { m.r.set(fmt(t[m.k])); m.goal.textContent = ` / ${fmt(g[m.k])} g`; m.bar.style.width = Math.min(100, (t[m.k] / (g[m.k] || 1)) * 100) + "%"; }
-  for (const T of [heroT, peekT, leafT, soonT]) T.fills(t.p / g.p, t.c / g.c, t.f / g.f, first);
+  for (const T of [heroT, peekT, leafT, move.T]) T.fills(t.p / g.p, t.c / g.c, t.f / g.f, first);
   const meal = mealNow(), key = meal + today();
   if (key !== quickKey) { quickKey = key; quickT.textContent = `Add ${meal.toLowerCase()}`; quickS.replaceChildren(...favourites(meal).map((f, i) => foodCard(f, i, mealNow, () => heroT))); }
   drawMeals();
   const w = life.dayInfo(today()).water, wg = g.water || 8;
   waterR.set(String(w)); waterG.textContent = `of ${wg} glasses`; wave.style.setProperty("--h", Math.min(1, w / wg) * 0.86);
   moveR.set(fmt(burn)); const ex = life.dayInfo(today()).ex; moveL.textContent = ex.length ? `burned in ${fmt(ex.reduce((a, e) => a + (e.min || 0), 0))} min` : "burned today";
-  if (leftOnAdd) leftOnAdd.textContent = l < 0 ? `${fmt(-l)} over` : `${fmt(l)} left`;
-  drawSeg();
+  const al = S.addDate ? Math.round(g.kcal + life.burned(S.addDate) - store.totals(S.addDate).kcal) : l;
+  leftOnAdd.textContent = al < 0 ? `${fmt(-al)} over` : `${fmt(al)} left`; dayBar.hidden = !S.addDate; if (S.addDate) dayBar.firstChild.textContent = `Adding to ${new Date(S.addDate + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}`;
+  drawSeg(); if (S.tab === "progress") prog.draw(); if (S.tab === "activity" || first) move.draw(first);
 }
 function drawMeals() {
   const all = lines();
@@ -202,22 +214,23 @@ function remove(e) {
   const copy = { ...e }; store.deleteEntry(e.id); play.unfood(e.foodId || e.dish);
   toast({ title: `${displayName(copy)} removed`, text: `${fmt(copy.kcal)} kcal back`, pic: entryPic(copy), undo: () => { store.addEntry(copy); play.food(copy.foodId || copy.dish); } });
 }
-function water(d) {
-  const w = life.dayInfo(today()).water; if (w + d < 0) return;
-  life.addWater(today(), d); play.water(Math.min(10, w + d)); wave.classList.remove("go"); void wave.offsetWidth; wave.classList.add("go");
+function water(d, date = today()) {
+  const w = life.dayInfo(date).water; if (w + d < 0) return;
+  life.addWater(date, d); play.water(Math.min(10, w + d)); if (date !== today()) return; wave.classList.remove("go"); void wave.offsetWidth; wave.classList.add("go");
 }
 
 // ---------- toast ----------
 const toastEl = h("div", { class: "toast", role: "status" }); let toastT = 0;
-function toast({ title, text, pic: p, undo }) {
+function toast({ title, text, pic: p, icon: ic = "leaf", undo }) {
   const hide = () => toastEl.classList.remove("on");
-  toastEl.replaceChildren(p || h("span", { class: "em" }, icon("leaf")), h("div", { class: "t" }, h("span", { class: "b" }, title), h("span", { class: "sm" }, text)), undo ? h("button", { onclick: () => { hide(); undo(); } }, "Undo") : "");
+  toastEl.replaceChildren(p || h("span", { class: "em" }, icon(ic)), h("div", { class: "t" }, h("span", { class: "b" }, title), h("span", { class: "sm" }, text)), undo ? h("button", { onclick: () => { hide(); undo(); } }, "Undo") : "");
   toastEl.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(hide, 5000);
 }
 
 // ---------- Add ----------
 const addMeal = () => S.meal || mealNow();
 leftOnAdd = h("div", { class: "b soft" });
+const dayBar = h("div", { class: "daybar", hidden: true }, h("span", { class: "b" }), h("button", { onclick: () => { S.addDate = null; play.pick(0); render(); } }, "Back to today"));
 const segEl = (get, set) => { const el = h("div", { class: "seg", role: "group", "aria-label": "Meal" }, MEALS.map((m, i) => h("button", { onclick: () => { set(m); play.pick(i); draw(); } }, m))); const draw = () => [...el.children].forEach((b, i) => b.setAttribute("aria-pressed", MEALS[i] === get())); draw(); return Object.assign(el, { draw }); };
 const seg = segEl(addMeal, (m) => { S.meal = m; }); const drawSeg = () => { seg.draw(); };
 const find = h("input", { id: "find", type: "search", placeholder: "Search 281 foods", "aria-label": "Search foods", autocomplete: "off", autocorrect: "off", spellcheck: "false", enterkeyhint: "search", oninput: () => drawHits() });
@@ -226,8 +239,8 @@ const peekEl = h("div", { id: "peek" }), peekSay = h("div", { class: "bubble", r
 const rack = h("div", { class: "rack" }, peekEl, peekSay, h("div", { class: "cap" }), h("div", { class: "in" }, SHELVES.map(([name, ids], s) => h("div", { class: "shelf" }, h("h3", {}, name), h("div", { class: "board" }), h("div", { class: "side" }, ids.map(getFood).filter(Boolean).map((f, i) => foodCard(f, i + s * 2, addMeal, () => peekT)))))));
 const hits = h("div", { class: "hits", hidden: true });
 const vAdd = h("section", { class: "view", id: "view-add", "aria-label": "Add food" },
-  h("div", { class: "top" }, h("h1", {}, "Add food"), leftOnAdd), seg,
-  h("div", { class: "find" }, h("div", { class: "f" }, icon("search"), find, clear), h("button", { class: "round", "aria-label": "Photograph your meal", onclick: () => studio("photo", "Photo of a meal") }, icon("cam"))),
+  h("div", { class: "top" }, h("h1", {}, "Add food"), leftOnAdd), dayBar, seg,
+  h("div", { class: "find" }, h("div", { class: "f" }, icon("search"), find, clear), h("button", { class: "round", "aria-label": "Photograph your meal", onclick: () => (PREVIEW ? studio("photo", "Photo of a meal") : photo.start()) }, icon("cam"))),
   h("div", { class: "side ways" }, h("button", { onclick: () => openLeaf() }, icon("leaf"), "Fill a leaf"), h("button", { onclick: () => openCalories() }, icon("num"), "Just calories"), h("button", { onclick: () => studio("scan", "Barcode scan") }, icon("bar"), "Barcode"), h("button", { onclick: () => studio("", "Ask Fuel") }, icon("chat"), "Ask Fuel")),
   rack, hits);
 function drawHits() {
@@ -247,13 +260,14 @@ function studio(page, name) {
 const veil = h("div", { class: "veil", onclick: () => closeSheet() }), sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", tabindex: "-1" });
 let sheetH = 0, backTo = null, onClose = null, sheetOn = false;
 const slide = new Spring(1, (v) => { sheet.style.transform = `translateY(${Math.max(-0.02, v) * 100}%)`; }, { time: 0.42, bounce: 0.14 });
-const behind = () => [vToday, vAdd, vProg, vMove, tabs];
-function openSheet(label, nodes, { full = false, closed = null } = {}) {
+const behind = () => [vToday, vAdd, prog.el, move.el, tabs];
+function openSheet(label, nodes, { full = false, closed = null, cls = "" } = {}) {
   if (!sheetOn) backTo = document.activeElement;
-  sheetOn = true; onClose = closed; sheet.className = "sheet on" + (full ? " full" : ""); sheet.setAttribute("aria-label", label);
-  sheet.replaceChildren(...(full ? [] : [grab()]), ...nodes); sheet.scrollTop = 0; veil.classList.add("on");
+  sheetOn = true; onClose = closed; sheet.className = "sheet on" + (full ? " full " + cls : ""); sheet.setAttribute("aria-label", label);
+  sheet.replaceChildren(...(full ? [] : [grab()]), ...nodes.filter(Boolean)); sheet.scrollTop = 0; veil.classList.add("on");
   behind().forEach((v) => { v.inert = true; }); slide.to(0); sheet.focus({ preventScroll: true });
 }
+function fillSheet(label, nodes) { sheet.setAttribute("aria-label", label); sheet.replaceChildren(grab(), ...nodes.filter(Boolean)); }
 function closeSheet(quiet) {
   if (!sheetOn) return; sheetOn = false; if (!quiet) play.close(); onClose?.(); onClose = null;
   sheet.classList.remove("on"); veil.classList.remove("on"); slide.to(1.02); behind().forEach((v) => { v.inert = false; }); backTo?.isConnected && backTo.focus({ preventScroll: true });
@@ -274,7 +288,7 @@ function openFood({ food, entry, meal }) {
   const name = entry ? displayName(entry) : food.name, id = entry ? entry.foodId || entry.dish : food.id, makePic = () => (entry ? entryPic(entry) : foodPic(food));
   const portion = (q) => { const f = food || (entry.qty ? known : null); return f ? f.portion(q).replace(/\.5\b/, "½") : entry.amount ? `${fmt((entry.amount / q0) * q)} ${entry.unit}` : `${qtyText(q)} ${q === 1 ? "portion" : "portions"}`; };
   let qty = q0, m = entry ? (MEALS.includes(entry.meal) ? entry.meal : "Snacks") : meal;
-  const at = new Date(entry ? entry.ts : now()), pad = (n) => String(n).padStart(2, "0");
+  const at = new Date(entry ? entry.ts : addTime(meal)), pad = (n) => String(n).padStart(2, "0");
   const time = h("input", { class: "time", type: "time", id: "food-time", "aria-label": "Time", value: `${pad(at.getHours())}:${pad(at.getMinutes())}` });
   const kEl = h("span"), kR = new Roll(kEl), qEl = h("b", { "aria-live": "polite" }), text = h("p", { class: "soft" }), stage = h("div", { class: "stage", "aria-hidden": "true" }), dots = [["p", "protein"], ["c", "carbs"], ["f", "fat"]].map(([k, l]) => { const v = h("span", { class: "b" }); return { k, v, el: h("div", { class: "sm", style: `--d:var(--${k})` }, v, ` ${l}`) }; });
   const less = h("button", { class: "round", "aria-label": "Less", onclick: () => step(-0.5) }, icon("minus")), more = h("button", { class: "round", "aria-label": "More", onclick: () => step(0.5) }, icon("plus"));
@@ -297,7 +311,7 @@ function openFood({ food, entry, meal }) {
     goBtn.textContent = entry ? "Save" : `Add ${fmt(t.kcal)} kcal to ${m.toLowerCase()}`;
   }
   function commit() {
-    const [hh, mm] = (time.value || "12:00").split(":").map(Number), d = new Date(entry ? entry.date + "T00:00" : now()); d.setHours(hh, mm, 0, 0);
+    const [hh, mm] = (time.value || "12:00").split(":").map(Number), d = new Date((entry ? entry.date : addDate()) + "T00:00"); d.setHours(hh, mm, 0, 0);
     if (entry) {
       const before = { ...entry };
       store.updateEntry(entry.id, { qty, ts: d.getTime(), meal: m, amount: entry.amount ? (entry.amount / q0) * qty : entry.amount, kcal: r1(per.kcal * qty), p: r1(per.p * qty), c: r1(per.c * qty), f: r1(per.f * qty) });
@@ -317,12 +331,13 @@ function openFood({ food, entry, meal }) {
 }
 
 // ---------- a ruler you pull sideways ----------
-function ruler({ max, step, value, label, onchange }) {
-  const n = max / step, side = h("div", { class: "side", tabindex: "0", role: "slider", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": max }, Array.from({ length: n + 1 }, (_, i) => h("i", { class: i % 5 ? null : "big" })));
-  let at = Math.round(value / step), ready = false; const tell = () => { side.setAttribute("aria-valuenow", at * step); onchange(at * step); };
-  side.addEventListener("scroll", () => { if (!ready) return; const i = Math.max(0, Math.min(n, Math.round(side.scrollLeft / 10))); if (i !== at) { at = i; play.tick(); tell(); } });
-  side.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); side.scrollLeft = (at + d) * 10; } });
-  const el = h("div", { class: "ruler" }, side); requestAnimationFrame(() => { side.scrollLeft = at * 10; requestAnimationFrame(() => { ready = true; }); }); tell(); return el;
+function ruler({ min = 0, max, step, value, label, every = 5, onchange }) {
+  const n = Math.round((max - min) / step), val = (i) => Math.round((min + i * step) * 100) / 100;
+  const side = h("div", { class: "side", tabindex: "0", role: "slider", "aria-label": label, "aria-valuemin": min, "aria-valuemax": max }, Array.from({ length: n + 1 }, (_, i) => h("i", { class: i % every ? null : "big" })));
+  let at = Math.max(0, Math.min(n, Math.round((value - min) / step))), ready = false, ticked = 0; const tell = () => { side.setAttribute("aria-valuenow", val(at)); onchange(val(at)); };
+  side.addEventListener("scroll", () => { if (!ready) return; const i = Math.max(0, Math.min(n, Math.round(side.scrollLeft / 10))); if (i !== at) { at = i; const t = performance.now(); if (t - ticked > 28) { ticked = t; play.tick(); } tell(); } });
+  side.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); side.scrollLeft = (at + d) * 10; } });
+  const el = h("div", { class: "ruler" }, side), start = at; requestAnimationFrame(() => { side.scrollLeft = start * 10; requestAnimationFrame(() => { ready = true; }); }); queueMicrotask(tell); return el;
 }
 function openCalories(name = "") {
   play.open(); let kcal = 250, m = addMeal(); const k = h("span"), kR = new Roll(k), b = h("button", { class: "go-btn", onclick: () => {
@@ -331,18 +346,24 @@ function openCalories(name = "") {
   } }), text = h("p", { class: "soft" }), nm = h("input", { id: "cal-name", class: "time", style: "text-align:left;flex:1", placeholder: "What was it? (optional)", "aria-label": "Name", maxlength: "60", value: name });
   const draw = () => { kR.set(fmt(kcal)); b.disabled = !kcal; b.textContent = kcal ? `Add ${fmt(kcal)} kcal to ${m.toLowerCase()}` : "Pull the ruler"; text.textContent = kcal ? `${cap(share(kcal))}. Protein, carbs and fat are not counted.` : "Pull the ruler to set the calories."; };
   const r = ruler({ max: 1500, step: 10, value: kcal, label: "Calories", onchange: (v) => { kcal = v; draw(); } });
-  openSheet("Just calories", [h("div", { class: "mid" }, h("h2", {}, "Just calories"), text), h("div", { class: "box", style: "text-align:center;overflow:hidden" }, h("div", { class: "k", style: "font-size:56px" }, k, h("small", {}, "kcal")), r), h("label", { class: "box row", style: "padding-block:6px" }, nm), segEl(() => m, (x) => { m = x; draw(); }), b]);
+  openSheet("Just calories", [h("div", { class: "mid" }, h("h2", {}, "Just calories"), text), h("div", { class: "box", style: "text-align:center" }, h("div", { class: "k", style: "font-size:56px" }, k, h("small", {}, "kcal")), r), h("label", { class: "box row", style: "padding-block:6px" }, nm), segEl(() => m, (x) => { m = x; draw(); }), b]);
 }
 
 // ---------- activity ----------
 const ACTS = [["Walk", "Walking (moderate)"], ["Brisk walk", "Walking (brisk)"], ["Run", "Running (8 km/h)"], ["Cycle", "Cycling (moderate)"], ["Gym", "Strength training"], ["Yoga", "Yoga"], ["Cricket", "Cricket (batting/bowling)"], ["Badminton", "Badminton"], ["Football", "Football / Soccer"], ["Swim", "Swimming (moderate)"], ["HIIT", "HIIT"], ["Dance", "Dancing"], ["Housework", "Housework"]].map(([label, name]) => ({ label, name, met: life.EXERCISES.find((e) => e[0] === name)[1] }));
-function openMove() {
+/** what was done on a day, each with a remove button */
+function exerciseRows(date) {
+  return h("div", {}, life.dayInfo(date).ex.map((e) => h("div", { class: "row exrow" }, h("span", {}, h("span", { class: "b" }, ACTS.find((x) => x.name === e.name)?.label || e.name), h("span", { class: "soft sm" }, `  ${e.min ? fmt(e.min) + " min, " : ""}${fmt(e.kcal)} kcal`)), h("button", { class: "round", style: "background:none", "aria-label": `Remove ${e.name}`, onclick: () => {
+    life.deleteExercise(date, e.id); play.pick(0); toast({ title: "Activity removed", text: `${fmt(e.kcal)} kcal taken off`, icon: "run", undo: () => life.addExercise(date, e) });
+  } }, icon("x")))));
+}
+function openMove(on = today()) {
   play.open(); let a = ACTS[0], min = 30; const k = h("span"), kR = new Roll(k), text = h("p", { class: "soft" }), kcal = () => life.exerciseKcal(a.met, min);
-  const b = h("button", { class: "go-btn", onclick: () => { const date = today(), n = kcal(), ex = life.addExercise(date, { name: a.name, min, kcal: n }); closeSheet(true); play.done(); heroT.hop(); toast({ title: `${a.label}, ${min} min`, text: `${fmt(n)} kcal burned, added to your day`, undo: () => life.deleteExercise(date, ex.id) }); } });
+  const b = h("button", { class: "go-btn", onclick: () => { const date = on, n = kcal(), ex = life.addExercise(date, { name: a.name, min, kcal: n }); closeSheet(true); play.done(); heroT.hop(); toast({ title: `${a.label}, ${min} min`, text: `${fmt(n)} kcal burned`, icon: "run", undo: () => life.deleteExercise(date, ex.id) }); } });
   const draw = () => { kR.set(String(min)); b.disabled = !min; b.textContent = min ? `Add ${min} min` : "Pull the ruler"; text.textContent = min ? `About ${fmt(kcal())} kcal, worked out from your weight.` : "Pull the ruler to set the minutes."; };
   const chips = h("div", { class: "side chips" }, ACTS.map((x, i) => h("button", { "aria-pressed": String(x === a), onclick: (e) => { a = x; [...chips.children].forEach((c) => c.setAttribute("aria-pressed", c === e.currentTarget)); play.pick(i % 8); draw(); } }, x.label)));
   const r = ruler({ max: 180, step: 5, value: min, label: "Minutes", onchange: (v) => { min = v; draw(); } });
-  openSheet("Add activity", [h("div", { class: "mid" }, h("h2", {}, "How long did you move?"), text), chips, h("div", { class: "box", style: "text-align:center;overflow:hidden" }, h("div", { class: "k", style: "font-size:56px" }, k, h("small", {}, "min")), r), b]);
+  openSheet("Add activity", [h("div", { class: "mid" }, h("h2", {}, "How long did you move?"), text), chips, h("div", { class: "box", style: "text-align:center" }, h("div", { class: "k", style: "font-size:56px" }, k, h("small", {}, "min")), r), b]);
 }
 
 // ---------- fill a banana leaf, then feed it all at once ----------
@@ -373,7 +394,7 @@ function openLeaf() {
     es.forEach((e) => { hidden.add(e.id); store.addEntry(e); });
     const items = S.leaf.map((x) => { const from = nodes.get(x).getBoundingClientRect(); return { pic: foodPic(x.food), from }; }); setTimeout(() => { on.style.opacity = 0; }, 60);
     await feed(items, leafT); es.forEach((e) => hidden.delete(e.id)); play.done(); landed(es, leafT, title);
-    setTimeout(() => { closeSheet(true); S.open.add(m); go("today"); }, RM ? 300 : 1100);
+    setTimeout(() => { closeSheet(true); S.open.add(m); S.addDate ? go("progress") : go("today"); }, RM ? 300 : 1100);
   }
   const all = SHELVES.flatMap((s) => s[1]).map(getFood).filter(Boolean);
   openSheet("Fill a leaf", [h("div", { class: "leafhead" }, h("button", { class: "round", "aria-label": "Back", onclick: () => closeSheet() }, icon("back")), h("h2", {}, cap(m)), back), h("div", { class: "leafsum" }, h("div", { class: "k" }, k, h("small", {}, "kcal")), text),
@@ -385,28 +406,36 @@ function openLeaf() {
 function openMenu() {
   play.open(); const link = (label, page) => PREVIEW ? h("button", { onclick: () => { closeSheet(true); studio(page, label); } }, label, icon("chev")) : h("a", { href: page === "classic" ? "classic/" : `studio/?open=${page}` }, label, icon("chev"));
   const snd = h("button", { role: "switch", "aria-checked": String(store.kv.get("sound", true)), onclick: () => { const v = !store.kv.get("sound", true); store.kv.set("sound", v); setSound(v); snd.setAttribute("aria-checked", v); if (v) { wake(); play.hello(); } } }, "Sounds", h("span", { class: "sw" }));
-  openSheet("Settings and more", [h("h2", { style: "margin:4px 0 12px" }, "Settings and more"), h("div", { class: "box menu", style: "padding-block:2px" }, snd, link("Goals", "goals"), link("Weight", "weight"), link("AI keys and backup", "settings"), PREVIEW ? null : h("a", { href: "plate.html" }, "Old design (week and past days)", icon("chev")), link("FuelTrack classic", "classic")), PREVIEW ? h("p", { class: "sm soft" }, "This preview uses a sample diary. Your real diary is not in it, and nothing you do here changes it.") : null]);
+  const g = store.goals(), name = h("input", { class: "time", id: "my-name", placeholder: "Your name", "aria-label": "Your name", maxlength: "30", value: store.settings().name || "", onchange: () => store.setSettings({ name: name.value.trim() }) });
+  const glasses = h("b"), w = (d) => { const n = Math.max(1, Math.min(20, (store.goals().water || 8) + d)); store.kv.set("goals", { ...store.goals(), water: n }); glasses.textContent = n; if (d) play.water(Math.min(10, n)); }; glasses.textContent = g.water || 8;
+  openSheet("Settings", [h("div", { class: "face" }, smallTiffin(), h("div", {}, h("h2", {}, store.settings().name || "Settings"), h("p", { class: "soft" }, `${fmt(g.kcal)} kcal a day`))),
+    h("button", { class: "goalcard", onclick: () => openSetup(ui) }, h("span", {}, h("span", { class: "k", style: "display:block" }, fmt(g.kcal)), h("span", { class: "sm b" }, `kcal a day: ${fmt(g.p)} g protein, ${fmt(g.c)} g carbs, ${fmt(g.f)} g fat`)), h("span", { class: "sm b pillb" }, "Change")),
+    h("div", { class: "box menu", style: "padding-block:2px" }, h("label", { class: "row", style: "min-height:56px;border-bottom:1px solid var(--line)" }, h("span", { class: "b" }, "Name"), name), h("div", { class: "row", style: "min-height:56px;border-bottom:1px solid var(--line)" }, h("span", { class: "b" }, "Glasses of water"), h("span", { class: "stepper inl" }, h("button", { class: "round", "aria-label": "Fewer glasses", onclick: () => w(-1) }, icon("minus")), glasses, h("button", { class: "round", "aria-label": "More glasses", onclick: () => w(1) }, icon("plus")))), snd),
+    h("div", { class: "box menu", style: "padding-block:2px" }, link("Protein, carbs and fat by hand", "goals"), link("AI keys and backup", "settings"), PREVIEW ? null : h("a", { href: "plate.html" }, "Old design", icon("chev")), link("FuelTrack classic", "classic")), PREVIEW ? h("p", { class: "sm soft" }, "This preview uses a sample diary. Your real diary is not in it, and nothing you do here changes it.") : null]);
 }
 
 // ---------- tabs ----------
-const soonEl = h("div");
-const vProg = h("section", { class: "view", id: "view-progress", "aria-label": "Progress" }), vMove = h("section", { class: "view", id: "view-activity", "aria-label": "Activity" });
-const TABS = [["today", "Today", "home", vToday], ["add", "Add", "plus", vAdd], ["progress", "Progress", "chart", vProg], ["activity", "Activity", "run", vMove]];
-const tabs = h("nav", { class: "tabs", role: "tablist", "aria-label": "Main" }, h("i"), TABS.map(([id, label, ic], i) => h("button", { role: "tab", "aria-selected": String(!i), onclick: () => { if (id === "add") S.meal = null; if (S.tab !== id) play.pick(i); go(id); } }, icon(ic), label)));
+const smallTiffin = () => { const el = h("div", { class: "smallt", "aria-hidden": "true" }), T = new Tiffin(el); el.removeAttribute("aria-label"); const t = sum(), g = store.goals(); T.fills(t.p / g.p, t.c / g.c, t.f / g.f, true); return el; };
+const ui = { h, icon, fmt, today, addDate, entryPic, qtyText, openFood, remove, water, openMove, exerciseRows, ruler, openSheet, fillSheet, closeSheet, toast, say, smallTiffin, busy: () => sheetOn, go: (id) => go(id),
+  addTo: (date) => { S.meal = null; S.addDate = date === today() ? null : date; go("add"); render(); } };
+const prog = makeProgress(ui), move = makeActivity(ui), photo = makePhoto(ui);
+const TABS = [["today", "Today", "home", vToday], ["add", "Add", "plus", vAdd], ["progress", "Progress", "chart", prog.el], ["activity", "Activity", "run", move.el]];
+const tabs = h("nav", { class: "tabs", role: "tablist", "aria-label": "Main" }, h("i"), TABS.map(([id, label, ic], i) => h("button", { role: "tab", "aria-selected": String(!i), onclick: () => { S.meal = null; if (S.addDate) { S.addDate = null; render(); } if (S.tab !== id) { play.pick(i); if (id === "progress") prog.enter(); } go(id); } }, icon(ic), label)));
 function go(id) {
   const from = S.tab, i = TABS.findIndex((t) => t[0] === id); S.tab = id;
   TABS.forEach(([t, , , v], j) => { v.classList.toggle("on", t === id); tabs.children[j + 1].setAttribute("aria-selected", t === id); }); tabs.style.setProperty("--at", i);
   if (from === id) return TABS[i][3].scrollTo({ top: 0, behavior: RM ? "auto" : "smooth" });
   TABS[i][3].scrollTop = 0;
   if (id === "add") { drawSeg(); find.value = ""; drawHits(); rack.classList.remove("drop"); void rack.offsetWidth; rack.classList.add("drop"); boards(); setTimeout(() => S.tab === "add" && peekT.glance(-5, 5, 900), 500); }
-  if (id === "progress" || id === "activity") TABS[i][3].replaceChildren(h("div", { class: "soon" }, soonEl, h("h1", {}, TABS[i][1]), h("p", { class: "soft" }, id === "progress" ? "Your week, your weight and the week in review come here next." : "The walk with your tiffin box comes here next. You can already add activity on Today.")));
+  if (id !== "add") S.addDate = null;
+  if (id === "progress") prog.draw(); if (id === "activity") move.draw();
 }
 /** each shelf board sits under its dishes, whatever the phone's width */
 const boards = () => rack.querySelectorAll(".shelf").forEach((s) => { const p = s.querySelector(".pic"); if (p.offsetHeight) s.style.setProperty("--board", s.querySelector(".side").offsetTop + p.offsetTop + p.offsetHeight - 3 + "px"); });
 
-app.append(vToday, vAdd, vProg, vMove, h("div", { class: "under" }), tabs, veil, sheet, toastEl);
-const heroT = new Tiffin(heroEl, "Your tiffin box. Tap for a hint"), peekT = new Tiffin(peekEl), leafT = new Tiffin(leafEl), soonT = new Tiffin(soonEl);
-[peekEl, leafEl, soonEl].forEach((e) => { e.removeAttribute("aria-label"); e.setAttribute("aria-hidden", "true"); });
+app.append(vToday, vAdd, prog.el, move.el, ...photo.inputs, h("div", { class: "under" }), tabs, veil, sheet, toastEl);
+const heroT = new Tiffin(heroEl, "Your tiffin box. Tap for a hint"), peekT = new Tiffin(peekEl), leafT = new Tiffin(leafEl);
+[peekEl, leafEl].forEach((e) => { e.removeAttribute("aria-label"); e.setAttribute("aria-hidden", "true"); });
 for (const t of ["pointerdown", "pointerup", "keydown", "click"]) addEventListener(t, wake, { capture: true, passive: true });
 addEventListener("resize", boards);
 
@@ -415,7 +444,8 @@ async function boot() {
   await store.init();
   if (PREVIEW || Q.has("demo")) await seedDemo(store, { reset: Q.get("demo") === "reset", today: today(), plateFood, newLine: ({ food, qty, time }, date) => { const d = new Date(`${date}T${time}`); return { ...line(food, qty, mealFor(d), d.getTime()), date }; } });
   else { await migrateFromClassic().catch(() => 0); await migrateExtrasFromClassic().catch(() => 0); }
-  setSound(store.kv.get("sound", true)); render(true);
+  setSound(store.kv.get("sound", true)); render(true); if (!PREVIEW) photo.ready().catch(() => {});
+  if (Q.has("setup") || (!PREVIEW && !Q.has("demo") && !store.allEntries().length && !life.profile() && !store.kv.get("goals") && !store.kv.get("setupSeen"))) openSetup(ui, { first: true });
   let queued = 0; const later = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; render(); }); };
   on("entries", later); on("kv", later);
   let day = today(); const fresh = () => { if (document.hidden) return; if (day !== today()) { day = today(); S.open.clear(); S.meal = null; } later(); };
