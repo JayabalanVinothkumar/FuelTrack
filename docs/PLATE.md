@@ -35,7 +35,9 @@ picture inside Plate and logs the foods to the day on screen; the sheet lists th
 ## Food pictures
 17 dishes from two ChatGPT sheets (`food-sheet-1/2`), cut out with rembg (isnet), pale bowl rims masked from a
 higher-contrast copy, each saved square at full size with the food filling 98.5 %. `food/*.png` = source, `*.webp` = served.
-Other foods show a generated FuelTrack photo if one exists, else their name. More sheets can be added the same way
+Sambar rice and prawn thokku were generated with Z-Image-Turbo (open model) and cut out the same way.
+Other foods show a generated FuelTrack photo. If a logged food has none and an image service is set up in Studio
+(OpenAI, Gemini or the relay), Plate asks for one and swaps it in when it arrives; until then the food shows its name. More sheets can be added the same way
 (`plate/foods.js` → `ART`).
 
 ## Launch settings for testing
