@@ -10,6 +10,7 @@ import { ALL, plateFood, artFor, groupKey, displayName, DEFAULT_QUICK } from "./
 import { Roll } from "./roll.js";
 import * as life from "../studio/src/core/life.js";
 import { seedDemo } from "./demo.js";
+import { ensureImage, generatorReady } from "../studio/src/ai/images.js";
 
 // ---------- clock (launch setting ?now=2026-12-22T09:41 for testing) ----------
 const Q = new URLSearchParams(location.search);
@@ -254,15 +255,28 @@ const fly = h("div", { class: "flylayer" });
 app.append(title, menuBtn, sw, card, sheet, fly);
 
 // ---------- picture helpers ----------
-const imgCache = new Map();
 function pic(src, alt = "") { const i = new Image(); i.src = src; i.alt = alt; i.decoding = "async"; i.draggable = false; return i; }
-/** a food picture element; foods without studio art fall back to a generated FuelTrack image, else their name */
+const isPhoto = (rec) => !!(rec && rec.url && rec.source !== "art"); // "art" is Studio's emoji stand-in
+const dishPic = (rec, name) => { const i = pic(rec.url, name); i.dataset.dish = rec.key; return i; };
+const looked = new Set(), asked = new Set();
+/** a food picture element; foods without studio art show a generated FuelTrack image, or their name until there is one */
 function foodPic(art, name, dish) {
   if (art) return pic(art, name);
   const rec = dish && store.peekImage(dish);
-  if (rec && rec.url && rec.source !== "art") return pic(rec.url, name);
-  if (dish && !imgCache.has(dish)) { imgCache.set(dish, 1); store.getImage(dish).then((r) => r && r.source !== "art" && render()); }
-  return h("span", { class: "nameart t13" }, name);
+  if (isPhoto(rec)) return dishPic(rec, name);
+  if (dish && !looked.has(dish)) { looked.add(dish); store.getImage(dish).then((r) => showPhoto(dish, r)); }
+  return h("span", { class: "nameart t13", "data-dish": dish }, name);
+}
+/** a dish's picture is there (or was replaced): put it everywhere the dish is on screen */
+function showPhoto(dish, rec) {
+  if (!isPhoto(rec)) return;
+  document.querySelectorAll(`[data-dish="${CSS.escape(dish)}"]`).forEach((el) => el.replaceWith(dishPic(rec, el.alt || el.textContent)));
+}
+/** make a picture for a logged food that has none, with the image service set up in Studio (once per launch) */
+function wantPhoto(dish, name) {
+  if (!dish || asked.has(dish) || !generatorReady()) return;
+  asked.add(dish);
+  ensureImage(dish, name).catch(() => {}); // arrives as an "image" event
 }
 
 // ---------- render ----------
@@ -338,6 +352,7 @@ function drawFoods(date) {
   const keep = new Set();
   groups.forEach((g, i) => {
     keep.add(g.key);
+    if (!g.art) wantPhoto(g.dish, g.name);
     let el = foodsLayer.querySelector(`[data-k="${CSS.escape(g.key)}"]`);
     if (!el) {
       el = h("button", { class: "pf", "data-k": g.key, onclick: () => openEdit(g.entries[g.entries.length - 1].id, el) }, foodPic(g.art, g.name, g.dish), h("span", { class: "count t13" }));
@@ -740,6 +755,7 @@ async function boot() {
   requestAnimationFrame(() => app.classList.add("ready"));
   on("entries", () => { render(); if (S.sheet === "list") drawList(); });
   on("kv", () => render());
+  on("image", ({ key, rec }) => showPhoto(key, rec));
   addEventListener("resize", () => { app.classList.add("noanim"); render(); requestAnimationFrame(() => app.classList.remove("noanim")); });
   // a new day starts empty: check when the app comes back
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !S.week && S.date !== todayIso() && !S.sheet) { S.date = todayIso(); render(); } });

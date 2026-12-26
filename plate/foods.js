@@ -1,5 +1,5 @@
 // Plate's view of the food list: FuelTrack's 281 foods, with a short display name, a portion word
-// ("2 pieces") and, for 17 dishes, a studio picture cut out of the two food sheets.
+// ("2 pieces") and, for 19 dishes, a studio picture.
 import { FOODS, foodById, dishKey, scale } from "../studio/src/data/foods.js";
 
 // id → [short name, art file, singular, plural]
@@ -21,6 +21,8 @@ const ART = {
   "f-rasam": ["Rasam", "rasam", "bowl", "bowls"],
   "f-banana": ["Banana", "banana", "medium", "medium"],
   "f-green-salad-mixed": ["Green salad", "green-salad", "bowl", "bowls"],
+  "f-sambar-rice": ["Sambar rice", "sambar-rice", "plate", "plates"],
+  "f-prawn-thokku": ["Prawn thokku", "prawn-thokku", "portion", "portions"],
 };
 export const ART_IDS = Object.keys(ART);
 export const DEFAULT_QUICK = ["f-idli", "f-masala-dosa", "f-filter-coffee-milk-sugar", "f-sambar", "f-medu-vada"];
