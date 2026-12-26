@@ -6,6 +6,8 @@ import { dayTitle, daySub, r0 } from "../core/util.js";
 import { spring, SPRINGS, pressable } from "../core/spring.js";
 import { energy } from "../core/life.js";
 
+/** the main screen the person came from: the old one or the new design */
+const home = () => { try { return sessionStorage.getItem("home") === "next.html" ? "next.html" : ""; } catch { return ""; } };
 export function createHeader(root, { onGrid, onGauge, onToday }) {
   const gridBtn = h("button", { class: "glass glass-btn", "aria-label": "All meals", onclick: onGrid }, icon("grid"));
   const flip = h("div", { class: "flip" }, h("div", { class: "t" }), h("div", { class: "s" }));
@@ -14,7 +16,7 @@ export function createHeader(root, { onGrid, onGauge, onToday }) {
   const ring = h("span", { html: `<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="3.2"/><circle class="arc" cx="15" cy="15" r="${R}" fill="none" stroke="var(--good)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0 ${C}"/></svg>` }).firstChild;
   const val = h("div", {}, h("div", { class: "v num" }), h("div", { class: "u" }, "kcal left"));
   const gauge = h("button", { class: "glass gauge", "aria-label": "Today's totals" }, ring, val);
-  const back = h("a", { class: "glass glass-btn back", href: "../", "aria-label": "Back to Plate", html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>' });
+  const back = h("a", { class: "glass glass-btn back", href: "../" + home(), "aria-label": "Back to FuelTrack", html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>' });
   const bar = h("div", { class: "topbar" }, back, gridBtn, pill, gauge);
   root.append(bar);
   [back, gridBtn, pill, gauge].forEach((b) => pressable(b));
