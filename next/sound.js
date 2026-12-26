@@ -35,6 +35,7 @@ export const play = {
   pick: (i = 0) => ting(hz(i), { vol: 0.13 }),
   step: (n) => ting(hz(Math.min(12, n)), { vol: 0.13 }),
   tick: () => tone(1568, { len: 0.018, vol: 0.05, type: "triangle" }),
+  foot: (n) => tone(n % 2 ? 210 : 175, { len: 0.045, vol: 0.12, type: "triangle", to: 120 }),
   eat: () => { tone(190, { len: 0.05, vol: 0.2, type: "triangle" }); tone(420, { at: 0.07, len: 0.12, vol: 0.2, to: 170 }); },
   water: (n) => { tone(360 + n * 38, { len: 0.11, vol: 0.2, to: 760 + n * 60 }); tone(900 + n * 60, { at: 0.09, len: 0.07, vol: 0.08 }); },
   open: () => tone(300, { len: 0.09, vol: 0.12, to: 440 }),
