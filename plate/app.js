@@ -255,7 +255,7 @@ paneSearch.append(h("div", { class: "sfield" }, h("span", { class: "mag", html: 
 
 const paneMenu = h("div", { class: "pane pmenu" });
 const MENU = [
-  ["Try the new design", "The tiffin box: Today and Add, with your diary", "next.html"],
+  ["New design", "Back to the tiffin box", "./"],
   ["Ask Fuel", "Chat with your AI companion: tell it what you ate", "studio/"],
   ["Photo of a meal", "Fuel works out the calories from a picture", "studio/?open=photo"],
   ["Scan a barcode", "Packaged food from Open Food Facts", "studio/?open=scan"],
@@ -868,7 +868,7 @@ const success = () => navigator.vibrate?.([10, 40, 18]);
 
 // ---------- boot ----------
 async function boot() {
-  try { sessionStorage.setItem("home", "./"); } catch {} // where Studio's back button goes
+  try { sessionStorage.setItem("home", "plate.html"); } catch {} // where Studio's back button goes
   await store.init();
   if (Q.has("demo")) await seedDemo(store, { reset: Q.get("demo") === "reset", today: todayIso(), newLine, plateFood });
   else { await migrateFromClassic().catch(() => 0); await migrateExtrasFromClassic().catch(() => 0); }

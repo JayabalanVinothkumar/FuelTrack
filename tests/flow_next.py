@@ -1,9 +1,9 @@
-# Flow: the tiffin design (next.html), Today and Add. Serve the repository root on port 8791 first (PORT overrides it).
+# Flow: the tiffin design (index.html), Today and Add. Serve the repository root on port 8791 first (PORT overrides it).
 # All phone sizes by default; pass one to run it alone: python3 tests/flow_next.py 393x852
 import os, sys
 from playwright.sync_api import sync_playwright
 
-URL = f"http://localhost:{os.environ.get('PORT', 8791)}/next.html?demo=reset&now=2026-12-26T12:30"
+URL = f"http://localhost:{os.environ.get('PORT', 8791)}/index.html?nosw&demo=reset&now=2026-12-26T12:30"
 REDUCED = "reduced" in sys.argv  # add "reduced" for Reduce Motion
 SIZES = [tuple(map(int, a.split("x"))) for a in sys.argv[1:] if "x" in a] or [(393, 852), (320, 568), (430, 932)]
 fails = []

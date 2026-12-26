@@ -1,11 +1,11 @@
 // Offline cache for FuelTrack (Plate). Bump VERSION on every release.
 // Studio (/studio/) and the classic app (/classic/) have their own workers.
-const VERSION = "plate-1.4.0";
+const VERSION = "plate-1.5.0";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./next.html", "./next/app.css", "./next/app.js", "./next/tiffin.js", "./next/motion.js", "./next/sound.js",
+  "./plate.html", "./next.html", "./next/app.css", "./next/app.js", "./next/tiffin.js", "./next/motion.js", "./next/sound.js",
   "./plate/plate.css",
   "./plate/leaf.svg",
   "./plate/app.js",
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (e) => {
   const rel = url.pathname.slice(base.length);
   if (rel.startsWith("classic/") || (rel.startsWith("studio/") && !rel.startsWith("studio/src/"))) return;
   if (e.request.mode === "navigate") {
-    const page = rel === "next.html" ? "./next.html" : "./index.html"; // each page keeps its own offline copy
+    const page = rel === "plate.html" || rel === "next.html" ? "./" + rel : "./index.html"; // each page keeps its own offline copy
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put(page, c)); return r; })
       .catch(() => caches.open(VERSION).then((c) => c.match(page))));
     return;
