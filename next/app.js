@@ -385,7 +385,7 @@ function openLeaf() {
 function openMenu() {
   play.open(); const link = (label, page) => PREVIEW ? h("button", { onclick: () => { closeSheet(true); studio(page, label); } }, label, icon("chev")) : h("a", { href: page === "classic" ? "classic/" : `studio/?open=${page}` }, label, icon("chev"));
   const snd = h("button", { role: "switch", "aria-checked": String(store.kv.get("sound", true)), onclick: () => { const v = !store.kv.get("sound", true); store.kv.set("sound", v); setSound(v); snd.setAttribute("aria-checked", v); if (v) { wake(); play.hello(); } } }, "Sounds", h("span", { class: "sw" }));
-  openSheet("Settings and more", [h("h2", { style: "margin:4px 0 12px" }, "Settings and more"), h("div", { class: "box menu", style: "padding-block:2px" }, snd, link("Goals", "goals"), link("Weight", "weight"), link("AI keys and backup", "settings"), link("FuelTrack classic", "classic")), PREVIEW ? h("p", { class: "sm soft" }, "This preview uses a sample diary. Your real diary is not in it, and nothing you do here changes it.") : null]);
+  openSheet("Settings and more", [h("h2", { style: "margin:4px 0 12px" }, "Settings and more"), h("div", { class: "box menu", style: "padding-block:2px" }, snd, link("Goals", "goals"), link("Weight", "weight"), link("AI keys and backup", "settings"), PREVIEW ? null : h("a", { href: "./" }, "Back to the old design (past days)", icon("chev")), link("FuelTrack classic", "classic")), PREVIEW ? h("p", { class: "sm soft" }, "This preview uses a sample diary. Your real diary is not in it, and nothing you do here changes it.") : null]);
 }
 
 // ---------- tabs ----------
@@ -411,6 +411,7 @@ for (const t of ["pointerdown", "pointerup", "keydown", "click"]) addEventListen
 addEventListener("resize", boards);
 
 async function boot() {
+  try { sessionStorage.setItem("home", "next.html"); } catch {} // where Studio's back button goes
   await store.init();
   if (PREVIEW || Q.has("demo")) await seedDemo(store, { reset: Q.get("demo") === "reset", today: today(), plateFood, newLine: ({ food, qty, time }, date) => { const d = new Date(`${date}T${time}`); return { ...line(food, qty, mealFor(d), d.getTime()), date }; } });
   else { await migrateFromClassic().catch(() => 0); await migrateExtrasFromClassic().catch(() => 0); }
