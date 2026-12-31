@@ -1,6 +1,6 @@
 # FuelTrack
 
-**Tiffin design**: the first screen. A tiffin box fills with protein, carbs and fat as you add food, with a week chart and any past day, a hill to walk, setup questions and an in-app camera (`next/`). The older screen, below, is at `/plate.html`.
+**The main app**: the first screen. A dial shows the calories of the day around your latest meal, and the + scans a meal, a barcode or a nutrition label. Progress, streaks, weight and any past day are one tap away.
 
 **v4 "Plate"**: one clean screen that answers *how much can I still eat today?* Rings for protein, carbs and fat
 around a plate with studio pictures of what you ate, a quick row of your five usual dishes, search across 280+ foods,

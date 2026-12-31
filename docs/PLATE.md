@@ -3,25 +3,31 @@
 Built from the "Plate" spec (10 screens, 402 × 874 pt design). It answers one question: how much can I still eat today?
 
 ## Where things live
-- `/` → the tiffin design (`index.html`, `next/`): the first screen since plate-1.5.0, complete since plate-1.6.0. See "The tiffin design" below.
+- `/` → the main app (`index.html`, `next/`), in the black and white design since plate-2.0.0. See "The main app" below.
   `/next.html` only forwards here.
 - `/plate.html` → Plate, the older main screen (`plate/`). Day, add/change sheet, "Eaten today", search, week, in-app camera.
-  Opened from the tiffin design's settings ("Old design").
+  Opened from Profile ("Plate, the older design").
 - `/studio/` → FuelTrack Studio v3 (AI chat with Fuel, photo, barcode, water, exercise, weight, goals, progress, settings, keys file).
   Reached from Plate's search: the "Fuel" row at the top, or "Ask Fuel instead" when nothing matches.
 - `/classic/` → the original v2 app.
 All three share the same diary on the phone (IndexedDB `fueltrack-studio`), so food logged anywhere shows everywhere.
 
-## The tiffin design
-A steel tiffin box is the lead character: its three tiers fill with protein, carbs and fat, the lid is its mouth. Everything is drawn and written for FuelTrack.
-- `next/app.js`: Today, Add, the food, water and activity sheets, settings, the tabs. `tiffin.js`: the character. `motion.js`: springs, flying food, turning digits. `sound.js`: the tones, which depend on what is picked.
-- `next/progress.js`: seven days at a time with the goal line, any day by date, its food (change, remove, add), water and activity, weight, days in a row, the week in review.
-  Averages leave today out, because it is still going. "Add food to this day" opens Add with a yellow bar naming the day; opening Add from the tab bar always means today.
-- `next/activity.js`: pull the hill to walk. Nothing is tracked: the distance is entered by hand and saved as `Walking (moderate)` at 12 minutes per km. "Add something else" opens the activity sheet.
-- `next/setup.js`: eight questions that set the calorie goal with Studio's formula. Opens by itself once, only on an empty phone; later from settings, "Change". `?setup` forces it.
-- `next/photo.js`: camera or library picture, read by Studio's companion (needs an AI key), foods listed with remove, change, undo and "Try again".
-- Still in Studio: barcode, Ask Fuel, AI keys, backup, setting protein, carbs and fat by hand.
-- Tests: `tests/flow_next.py` (Today, Add) and `tests/flow_tabs.py` (Progress, Activity, setup, photo with a stand-in for the AI). Add `reduced` for reduced motion.
+## The main app
+A black top with the numbers, a white sheet over it, and coral, orange and violet for protein, carbs and fat. The same by day and night. Everything is drawn and written for FuelTrack; the font is Urbanist (SIL Open Font License, `next/font/`).
+- `next/app.js`: the shared parts, "Add to today" (+), saved foods, search, the food, exercise and leaf sheets, Profile, the tabs. Full pages over the tabs are "layers" (`openLayer`).
+- `next/home.js`: one day. The dial shows calories eaten or left around the latest meal; the black strip changes the day, and Add always writes to the day on screen. The Home tab goes back to today.
+- `next/scan.js`: the live camera. Food and Label need an AI key; Barcode does not. Without camera access it opens the phone's own camera instead.
+- `next/see.js`: asks the AI for foods, amounts and places in the picture. It logs nothing. For a dish that is in FuelTrack's list, the list's nutrition wins over the AI's. "AI match" is the AI's own estimate of how sure it is.
+- `next/meal.js`: a scanned meal before it is logged: name, meal, ingredients, servings. Saved as one entry with `items`, `photo` (a small JPEG, so it is in the backup) and `sure`. If Studio changes the calories, the ingredients no longer add up and the plain food sheet opens instead (`intact`).
+- `next/progress.js`: a calendar week or month against the goal (over = coral), weight to goal, the week in review. Averages leave today out, because it is still going. A tap on a bar opens that day on Home.
+- `next/streak.js`: days in a row, a month calendar, badges.
+- `next/activity.js`: pull the hill to walk. Nothing is tracked: the distance is entered by hand and saved as `Walking (moderate)` at 12 minutes per km.
+- `next/setup.js`: eight questions that set the calorie goal with Studio's formula. Opens by itself once, only on an empty phone; later from Profile. `?setup` forces it.
+- The tiffin box (`tiffin.js`) stays in the setup questions, Activity and "Fill a leaf".
+- `next/sample.js`: only for a shared preview (`window.FUELTRACK_PREVIEW`), which has no camera and no AI.
+- Reading barcodes is in `studio/src/core/barcode.js`, shared with Studio.
+- Still in Studio: Ask Fuel, AI keys, backup, setting protein, carbs and fat by hand.
+- Test: `tests/flow_app.py` (parts home, add, scan, barcode, progress, activity, setup; add `reduced` for reduced motion).
 
 ## Food theme
 A steel thali on a banana leaf, to match the South Indian food pictures.

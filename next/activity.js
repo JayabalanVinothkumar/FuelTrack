@@ -22,12 +22,13 @@ const SKY = ["#FFE3BF", "#BFE4FA", "#A9DBF7", "#FFD0B0", "#D6C6FA"];
 
 export function makeActivity(ui) {
   const { h, icon, fmt, today } = ui;
-  const n = h("span"), nR = new Roll(n), tag = h("div", { class: "tag" }), minis = h("div", { class: "minis" }), rows = h("div");
+  const n = h("span", { class: "big" }), nR = new Roll(n), tag = h("div", { class: "sm dim" }), minis = h("div", { class: "minis" }), rows = h("div");
   const scene = h("div", { class: "hillbox", tabindex: "0", role: "slider", "aria-label": "Walk distance in kilometres", "aria-valuemin": "0", "aria-valuemax": "42" }), art = h("div", { html: HILL }), who = h("div", { class: "walker" }), bubble = h("div", { class: "bubble", role: "status" }), hint = h("div", { class: "hintl" }, "Pull to walk"), kmEl = h("div", { class: "kmtag" }), kmR = h("span"), km$ = new Roll(kmR);
   kmEl.append(kmR, " km"); const add = h("button", { class: "go-btn", onclick: save });
   scene.append(art, who, bubble, hint, kmEl);
-  const el = h("section", { class: "view", id: "view-activity", "aria-label": "Activity" }, h("h1", {}, "Activity"),
-    h("div", { class: "row", style: "margin:14px 0;align-items:flex-end" }, h("div", {}, h("div", { class: "sm soft b" }, "Burned today"), h("div", { class: "n huge2" }, n, h("small", {}, "kcal")), tag), minis), scene, add, h("button", { class: "go-btn alt", style: "margin-top:10px", onclick: () => ui.openMove() }, "Add something else"), rows);
+  const el = h("section", { class: "view", id: "view-activity", "aria-label": "Activity" },
+    h("div", { class: "dark" }, ui.header({ title: "Activity", sub: "Pull the hill to log a walk" }), h("div", { class: "row", style: "margin-top:14px;align-items:flex-end" }, h("div", {}, h("div", { class: "bigline" }, n, h("span", { class: "unit" }, "kcal")), tag), minis)),
+    h("div", { class: "paper" }, h("div", { class: "nub" }), scene, add, h("button", { class: "go-btn alt", style: "margin-top:10px", onclick: () => ui.openMove(today()) }, "Add something else"), rows));
   const T = new Tiffin(who); who.removeAttribute("aria-label"); who.setAttribute("aria-hidden", "true");
   const hill = art.querySelector("[data-hill]"), clouds = art.querySelector("[data-clouds]"), stones = [...art.querySelectorAll("[data-km]")];
   let km = 0, base = 0, pace = 0, raf = 0, x0 = null, lastX = 0, lastT = 0, whole = 0, steps = 0;
@@ -69,7 +70,7 @@ export function makeActivity(ui) {
     const burn = life.burned(today()), ex = life.dayInfo(today()).ex, m = ex.reduce((a, e) => a + (e.min || 0), 0); nR.set(fmt(burn)); tag.textContent = m ? `${fmt(m)} min today` : "No activity yet";
     const w = Array.from({ length: 7 }, (_, i) => { const d = addDays(today(), i - 6); return { d, k: life.burned(d) }; }), top = Math.max(1, ...w.map((x) => x.k));
     minis.replaceChildren(...w.map((x, i) => { const day = new Date(x.d + "T12:00"); return h("span", { class: i === 6 ? "on" : null, title: `${fmt(x.k)} kcal`, role: "img", "aria-label": `${day.toLocaleDateString("en-GB", { weekday: "long" })}, ${fmt(x.k)} kcal` }, h("i", { style: `--y:${x.k / top}` }), day.toLocaleDateString("en-GB", { weekday: "narrow" })); }));
-    rows.replaceChildren(...(ex.length ? [h("h2", { style: "margin:24px 0 4px" }, "Today"), ui.exerciseRows(today())] : []));
+    rows.replaceChildren(...(ex.length ? [h("h3", { class: "gap" }, "Today"), ui.exerciseRows(today())] : []));
     const target = walkedToday(); first === true ? baseS.jump(target) : Math.abs(target - baseS.target) > 0.06 && baseS.to(target); label();
   }
   return { el, draw, T };
