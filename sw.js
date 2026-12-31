@@ -1,11 +1,11 @@
 // Offline cache for FuelTrack (Plate). Bump VERSION on every release.
 // Studio (/studio/) and the classic app (/classic/) have their own workers.
-const VERSION = "plate-1.6.0";
+const VERSION = "plate-2.0.0";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./plate.html", "./next.html", "./next/app.css", "./next/app.js", "./next/tiffin.js", "./next/motion.js", "./next/sound.js", "./next/progress.js", "./next/activity.js", "./next/setup.js", "./next/photo.js",
+  "./plate.html", "./next.html", "./next/app.css", "./next/app.js", "./next/tiffin.js", "./next/motion.js", "./next/sound.js", "./next/progress.js", "./next/activity.js", "./next/setup.js", "./next/home.js", "./next/scan.js", "./next/see.js", "./next/meal.js", "./next/streak.js", "./next/font/urbanist.woff2",
   "./plate/plate.css",
   "./plate/leaf.svg",
   "./plate/app.js",
@@ -19,7 +19,7 @@ const SHELL = [
   "./studio/src/core/bus.js",
   "./studio/src/core/util.js", "./studio/src/core/life.js",
   "./studio/src/core/migrate.js",
-  "./studio/src/core/shrink.js",
+  "./studio/src/core/shrink.js", "./studio/src/core/barcode.js", "./studio/vendor/zxing.min.js",
   "./studio/src/data/foods.js",
   "./studio/src/ai/agent.js", "./studio/src/ai/providers.js", "./studio/src/ai/tools.js",
   "./studio/src/ai/local.js", "./studio/src/ai/images.js", "./studio/src/ai/matte.js",
@@ -54,7 +54,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   const base = new URL("./", self.registration.scope).pathname;
   const rel = url.pathname.slice(base.length);
-  if (rel.startsWith("classic/") || (rel.startsWith("studio/") && !rel.startsWith("studio/src/"))) return;
+  if (rel.startsWith("classic/") || (rel.startsWith("studio/") && !rel.startsWith("studio/src/") && !rel.startsWith("studio/vendor/"))) return;
   if (e.request.mode === "navigate") {
     const page = rel === "plate.html" || rel === "next.html" ? "./" + rel : "./index.html"; // each page keeps its own offline copy
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSION).then((cc) => cc.put(page, c)); return r; })

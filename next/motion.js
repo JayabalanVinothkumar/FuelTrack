@@ -74,6 +74,9 @@ export class Roll {
     });
     this.el.replaceChildren(...this.cells.map((c) => c.el));
     void this.el.offsetWidth;
+    // each digit takes its own width, because a 1 is much narrower than an 8
+    const em = parseFloat(getComputedStyle(this.el).fontSize) || 16;
+    this.cells.forEach((c, i) => { if (c.digit) { const w = c.el.firstChild.children[+text[i]].offsetWidth; c.el.style.width = w ? `${(w / em).toFixed(3)}em` : ""; } });
     this.cells.forEach((c, i) => {
       if (!c.digit) c.el.textContent = text[i];
       else { if (first) c.el.firstChild.style.transition = "none"; c.el.firstChild.style.transform = `translateY(${-text[i] * 10}%)`; if (first) { void c.el.offsetWidth; c.el.firstChild.style.transition = ""; } }

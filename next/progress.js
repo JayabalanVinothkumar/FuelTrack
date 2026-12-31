@@ -1,72 +1,64 @@
-// Progress: one week at a time. Pick a day to see and change what was eaten, log weight, play the week in review.
+// Progress: a week or a month of days against the goal (tap one to open it on Home), weight, the streak, the week in review.
 import * as store from "../studio/src/core/store.js";
 import * as life from "../studio/src/core/life.js";
-import { addDays, r1 } from "../studio/src/core/util.js";
+import { addDays, iso, r1 } from "../studio/src/core/util.js";
 import { displayName } from "../plate/foods.js";
 import { Roll, RM } from "./motion.js";
+import { grad } from "./home.js";
+import { openStreak, streaks } from "./streak.js";
 import { play } from "./sound.js";
 
-const at = (d) => new Date(d + "T12:00");
-const LID = '<svg viewBox="0 0 40 26" aria-hidden="true"><circle cx="20" cy="4" r="3.500" fill="#F4A92B"/><path d="M2 26v-5C2 11 9 6 20 6s18 5 18 15v5z" fill="#F75F2E"/><path d="M6 15q3-5 9-6" stroke="#fff" stroke-width="2.200" stroke-linecap="round" fill="none" opacity=".5"/><g class="awake"><circle cx="14" cy="17" r="4.200" fill="#fff"/><circle cx="26" cy="17" r="4.200" fill="#fff"/><circle cx="14" cy="17.400" r="2.300" fill="#241A2B"/><circle cx="26" cy="17.400" r="2.300" fill="#241A2B"/></g><path class="asleep" d="M10.500 17q3.500 2.800 7 0M22.500 17q3.500 2.800 7 0" stroke="#241A2B" stroke-width="1.900" stroke-linecap="round" fill="none"/></svg>';
+const at = (d) => new Date(d + "T12:00"), DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function makeProgress(ui) {
-  const { h, icon, fmt, today, entryPic, qtyText } = ui;
-  let back = 0, picked = null; // weeks before this one, chosen day
-  const last = () => addDays(today(), -7 * back), days = () => Array.from({ length: 7 }, (_, i) => addDays(last(), i - 6));
-  const span = () => { const d = days(), a = at(d[0]), b = at(d[6]), m = (x) => x.toLocaleDateString("en-GB", { month: "short" }); return `${a.getDate()}${m(a) === m(b) ? "" : " " + m(a)} to ${b.getDate()} ${m(b)}`; };
+  const { h, icon, fmt, today, entryPic } = ui;
+  let back = 0, mode = "week"; // weeks or months before this one
+  const monday = () => addDays(today(), -((at(today()).getDay() + 6) % 7) - 7 * back), month = () => { const t = at(today()); return new Date(t.getFullYear(), t.getMonth() - back, 1, 12); };
+  const days = () => { if (mode === "week") return Array.from({ length: 7 }, (_, i) => addDays(monday(), i)); const m = month(), one = iso(m); return Array.from({ length: new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate() }, (_, i) => addDays(one, i)); };
+  const span = () => { const d = days(), a = at(d[0]), b = at(d.at(-1)), m = (x) => x.toLocaleDateString("en-GB", { month: "short" }); return `${a.getDate()}${m(a) === m(b) ? "" : " " + m(a)} to ${b.getDate()} ${m(b)}`; };
 
-  const older = h("button", { class: "round", "aria-label": "The week before", onclick: () => week(back + 1) }, icon("back")), newer = h("button", { class: "round", "aria-label": "The week after", onclick: () => week(back - 1) }, icon("chev"));
-  const spanEl = h("div", { class: "b", role: "status" }), dateIn = h("input", { type: "date", id: "pick-day", "aria-label": "Go to a date", onchange: () => { if (dateIn.value && dateIn.value <= today()) show(dateIn.value); } });
-  const avg = h("span"), avgR = new Roll(avg), avgT = h("div", { class: "tag" });
-  const chart = h("div", { class: "weekbars", role: "group", "aria-label": "Calories for each day of the week" }), goalL = h("div", { class: "goal" }, h("span", { class: "sm" }));
-  const cols = Array.from({ length: 7 }, (_, i) => { const val = h("span", { class: "val" }), bar = h("span", { class: "col" }, h("span", { class: "lid", html: LID }), h("span", { class: "body" })), name = h("span", { class: "nm" }); const el = h("button", { onclick: () => { picked = days()[i]; play.pick(i); draw(); } }, h("span", { class: "plot" }, val, bar), name); return { el, bar, val, name }; });
-  chart.append(goalL, ...cols.map((c) => c.el));
-  const dayEl = h("div"), cards = h("div", { class: "pair" }), review = h("button", { class: "reviewcard", onclick: () => openReview() }, h("span", {}, h("span", { class: "b", style: "display:block;font-size:19px" }, "Your week in review"), h("span", { class: "sm" }, "Food, water and movement")), h("span", { class: "round" }, icon("play")));
+  const older = h("button", { class: "tinynav", onclick: () => turn(back + 1) }, icon("back")), newer = h("button", { class: "tinynav", onclick: () => turn(back - 1) }, icon("chev")), when = h("span", { role: "status" });
+  const avg = h("span", { class: "big" }), avgR = new Roll(avg), sub = h("div", { class: "sm dim" });
+  const toggle = h("div", { class: "pills", role: "group", "aria-label": "Show" }, [["week", "Week"], ["month", "Month"]].map(([k, t], i) => h("button", { "data-k": k, onclick: () => { if (mode === k) return; mode = k; back = 0; play.pick(i); draw(); } }, t)));
+  const chart = h("div", { class: "bars", role: "group", "aria-label": "Calories for each day" }), goalL = h("div", { class: "goal" }, h("span")); let cols = [];
+  const weight = h("div"), streak = h("button", { class: "hatch streakcard", onclick: () => openStreak(ui) }), review = h("button", { class: "reviewcard", onclick: () => openReview() }, h("span", {}, h("span", { class: "b", style: "display:block;font-size:19px" }, "Your week in review"), h("span", { class: "sm" }, "Food, water and movement")), h("span", { class: "round" }, icon("play")));
   const el = h("section", { class: "view", id: "view-progress", "aria-label": "Progress" },
-    h("div", { class: "top" }, h("h1", {}, "Progress"), h("label", { class: "round datepick" }, icon("cal"), dateIn)),
-    h("div", { class: "row weeknav" }, older, spanEl, newer),
-    h("div", { class: "sm soft b" }, "Daily average"), h("div", { class: "n huge2" }, avg, h("small", {}, "kcal")), avgT,
-    chart, dayEl, review, cards);
+    h("div", { class: "dark" }, ui.header({ left: h("button", { class: "round", "aria-label": "Streak", onclick: () => openStreak(ui) }, icon("flame")), title: "Progress", sub: [older, when, newer], right: h("button", { class: "round", "aria-label": "Share", onclick: () => ui.share(shareText()) }, icon("share")) }),
+      h("div", { class: "bar2" }, h("div", {}, h("div", { class: "bigline" }, avg, h("span", { class: "unit" }, "kcal")), sub), toggle), h("div", { class: "chart" }, chart, goalL)),
+    h("div", { class: "paper" }, h("div", { class: "nub" }), weight, streak, review));
 
-  function week(n) { if (n < 0) return; back = n; picked = null; play.tick(); draw(); }
-  function show(date) { back = Math.floor(Math.round((at(today()) - at(date)) / 864e5) / 7); picked = date; play.pick(2); draw(); }
+  function turn(n) { if (n < 0) return; back = n; play.tick(); draw(); }
   const facts = () => days().map((d) => ({ d, ...store.totals(d), es: store.entries(d), burn: life.burned(d), water: life.dayInfo(d).water }));
-
   /** today is still going, so it does not count in averages unless it is the only day */
   const finished = (full) => { const f = full.filter((x) => x.d !== today()); return f.length ? f : full; };
+  const shareText = () => { const done = finished(facts().filter((x) => x.count)); return done.length ? `${span()}: ${fmt(done.reduce((a, x) => a + x.kcal, 0) / done.length)} kcal a day on average, goal ${fmt(store.goals().kcal)}` : `${span()}: nothing logged`; };
 
   function draw() {
-    const g = store.goals().kcal || 2000, w = facts(), full = w.filter((x) => x.count), done = finished(full), mean = done.length ? done.reduce((a, x) => a + x.kcal, 0) / done.length : 0;
-    if (!picked || !w.some((x) => x.d === picked)) picked = (back ? [...full].pop() : null)?.d || last();
-    spanEl.textContent = back ? span() : "Last 7 days"; newer.disabled = !back; dateIn.max = today(); dateIn.value = picked;
-    avgR.set(fmt(mean)); const diff = Math.round(g - mean);
-    avgT.textContent = !full.length ? "Nothing logged in this week" : `${Math.abs(diff) < 25 ? "Right on your goal" : `${fmt(Math.abs(diff))} ${diff > 0 ? "under" : "over"} your goal`}, ${done.length} ${done.length === 1 ? "day" : "days"}${done.length < full.length ? " before today" : " logged"}`;
-    const top = Math.max(g * 1.15, ...w.map((x) => x.kcal));
+    const g = store.goals().kcal || 2000, w = facts(), full = w.filter((x) => x.count), done = finished(full), mean = done.length ? done.reduce((a, x) => a + x.kcal, 0) / done.length : 0, wk = mode === "week", t = today();
+    when.textContent = wk ? `Week: ${span()}` : month().toLocaleDateString("en-GB", { month: "long", year: "numeric" }); newer.disabled = !back; older.setAttribute("aria-label", `The ${mode} before`); newer.setAttribute("aria-label", `The ${mode} after`);
+    [...toggle.children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === mode)); avgR.set(fmt(mean));
+    sub.replaceChildren(...(full.length ? ["Daily average: ", h("b", {}, `${done.length} ${done.length === 1 ? "day" : "days"}`)] : [`Nothing logged this ${mode}`]));
+    const top = Math.max(g * 1.08, ...w.map((x) => x.kcal));
+    if (cols.length !== w.length || chart.dataset.mode !== mode) { chart.dataset.mode = mode; cols = w.map((_, i) => { const val = h("span", { class: "pill" }), body = h("i", {}, val), name = h("span", { class: "nm" }); return { el: h("button", { onclick: () => { play.pick(i % 7); ui.home(days()[i]); } }, h("span", { class: "plot" }, body), name), body, val, name }; }); chart.style.gridTemplateColumns = `repeat(${w.length}, 1fr)`; chart.replaceChildren(...cols.map((c) => c.el)); void chart.offsetWidth; }
     goalL.style.setProperty("--y", g / top); goalL.firstChild.textContent = `Goal ${fmt(g)}`;
     w.forEach((x, i) => {
-      const c = cols[i], on = x.d === picked, long = at(x.d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-      c.el.setAttribute("aria-pressed", on); c.el.setAttribute("aria-label", `${long}, ${x.count ? fmt(x.kcal) + " kcal" : "nothing logged"}`); c.el.title = x.count ? `${fmt(x.kcal)} kcal` : "Nothing logged";
-      c.el.classList.toggle("empty", !x.count); c.bar.style.setProperty("--y", x.kcal / top); c.val.style.setProperty("--y", x.kcal / top); c.val.textContent = on && x.count ? fmt(x.kcal) : ""; c.name.textContent = at(x.d).toLocaleDateString("en-GB", { weekday: "short" });
+      const c = cols[i], y = x.kcal / top, over = x.kcal > g + x.burn; c.el.disabled = x.d > t; c.el.className = [x.d === t ? "now" : "", over ? "over" : "", x.count ? "" : "empty", y < 0.2 ? "low" : ""].join(" ").trim(); c.body.style.setProperty("--y", y);
+      c.el.setAttribute("aria-label", `${at(x.d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${x.count ? `${fmt(x.kcal)} kcal${over ? ", over your goal" : ""}` : "nothing logged"}. Open this day`);
+      c.val.textContent = wk && x.count ? fmt(x.kcal) : ""; c.name.textContent = wk ? DAY[i] : i % 7 ? "" : String(i + 1);
     });
-    drawDay(w.find((x) => x.d === picked)); drawCards(); review.hidden = full.length < 2;
+    drawWeight(); drawStreak(); review.hidden = !wk || full.length < 2;
   }
-  function drawDay(x) {
-    const isToday = x.d === today(), name = isToday ? "Today" : at(x.d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
-    dayEl.replaceChildren(h("div", { class: "row", style: "margin:22px 0 2px" }, h("h2", {}, name), h("span", { class: "b", style: "font-size:19px" }, `${fmt(x.kcal)} kcal`)),
-      h("div", { class: "sm soft", style: "margin-bottom:8px" }, x.count ? `${fmt(x.p)} g protein, ${fmt(x.c)} g carbs, ${fmt(x.f)} g fat` : "Nothing logged"),
-      ...x.es.map((e) => h("div", { class: "hit" }, h("button", { class: "open", "aria-label": `Change ${displayName(e)}`, onclick: () => { play.food(e.foodId || e.dish); ui.openFood({ entry: e }); } }, entryPic(e), h("span", { class: "t" }, h("span", { class: "b" }, displayName(e) + ((e.qty || 1) !== 1 ? ` × ${qtyText(e.qty)}` : "")), h("span", { class: "sm soft" }, `${e.meal || "Snacks"}, ${fmt(e.kcal)} kcal`))), h("button", { class: "round", "aria-label": `Remove ${displayName(e)}`, onclick: () => ui.remove(e) }, icon("x")))),
-      h("button", { class: "go-btn alt", style: "margin:10px 0 12px;height:52px", onclick: () => ui.addTo(x.d) }, isToday ? "Add food" : "Add food to this day"),
-      h("div", { class: "box line row" }, h("span", {}, h("span", { class: "b" }, "Water "), h("span", { class: "soft" }, `${x.water} of ${store.goals().water || 8} glasses`)), h("span", { class: "stepper" }, h("button", { class: "round", "aria-label": "One glass less on this day", disabled: x.water < 1, onclick: () => ui.water(-1, x.d) }, icon("minus")), h("button", { class: "round", "aria-label": "One glass more on this day", onclick: () => ui.water(1, x.d) }, icon("plus")))),
-      h("div", { class: "box line" }, h("div", { class: "row", style: "min-height:44px" }, h("span", {}, h("span", { class: "b" }, "Activity "), h("span", { class: "soft" }, `${fmt(x.burn)} kcal burned`)), h("button", { class: "round", "aria-label": "Add activity to this day", onclick: () => ui.openMove(x.d) }, icon("plus"))), ui.exerciseRows(x.d)));
+  function drawWeight() {
+    const ws = life.weights(), now = ws.at(-1), start = ws[0], goal = goalKg(), N = 61, dist = goal != null && start ? start.kg - goal : 0, part = dist ? Math.max(0, Math.min(1, (start.kg - now.kg) / dist)) : 0;
+    weight.replaceChildren(h("div", { class: "row wrow" }, h("div", {}, h("div", { class: "bigline" }, h("span", { class: "big" }, now ? String(now.kg) : "Weight"), now ? h("span", { class: "unit" }, "kg") : null), h("div", { class: "sm soft" }, !now ? "Log it to see how it changes" : goal == null ? "No goal weight yet" : Math.abs(now.kg - goal) < 0.05 ? "You reached your goal" : ["To goal: ", h("b", {}, `${r1(Math.abs(now.kg - goal))} kg`)])), h("button", { class: "blackpill", onclick: () => openWeight() }, "Log weight")),
+      ...(now ? [h("div", { class: "wticks", "aria-hidden": "true" }, Array.from({ length: N }, (_, i) => h("i", { class: i % 10 ? null : "tall", style: dist && i / (N - 1) <= part && (part > 0 || !i) ? `background:${grad(i / (N - 1))}` : null }))), h("div", { class: "row xs soft" }, h("span", {}, `Start ${start.kg.toFixed(1)}`), h("span", {}, goal == null ? "" : `Goal ${goal.toFixed(1)}`))] : []));
   }
-  function drawCards() {
-    const ws = life.weights(), now = ws.at(-1), month = ws.filter((x) => x.d >= addDays(today(), -30)), d = month.length > 1 ? r1(now.kg - month[0].kg) : null;
-    let n = 0, x = today(); if (!store.totals(x).count) x = addDays(x, -1); while (store.totals(x).count) { n++; x = addDays(x, -1); }
-    const spark = h("div", { class: "spark" });
-    cards.replaceChildren(h("button", { class: "tile wt", onclick: () => openWeight() }, h("span", { class: "b" }, "Weight"), h("span", { class: "n" }, now ? String(now.kg) : "Add", now ? h("small", {}, "kg") : null), h("span", { class: "sm" }, d == null ? (now ? "Tap to log a new one" : "Tap to log your first") : d === 0 ? "Same as a month ago" : `${d < 0 ? "Down" : "Up"} ${Math.abs(d)} kg in 30 days`), spark),
-      h("div", { class: "tile st" }, h("span", { class: "b" }, "In a row"), h("span", { class: "n" }, String(n), h("small", {}, n === 1 ? "day" : "days")), h("span", { class: "sm" }, n ? "with food logged" : "Log a food to start")));
-    if (ws.length > 1) line(spark, ws.slice(-12), 44); else spark.remove();
+  function drawStreak() {
+    const t = today(), s = streaks(t), mon = addDays(t, -((at(t).getDay() + 6) % 7));
+    streak.setAttribute("aria-label", `${s.now} day streak. Open`); streak.replaceChildren(h("span", { class: "card" }, h("span", { class: "b row", style: "justify-content:flex-start" }, icon("flame"), `${s.now} day streak`), h("span", { class: "week" }, DAY.map((n, i) => { const d = addDays(mon, i), yes = s.has.has(d); return h("span", { class: (yes ? "yes" : "") + (d === t ? " now" : "") }, h("i", {}, yes ? icon("check") : null), h("span", { class: "xs" }, n.slice(0, 2))); }))));
   }
+  const goalKg = () => life.profile()?.targetWeight ?? store.kv.get("goalWeight", null);
+  const setGoalKg = (kg) => { const p = life.profile(); p ? life.setProfile({ ...p, targetWeight: kg }) : store.kv.set("goalWeight", kg); };
   /** one line, drawn at its real width */
   function line(box, pts, H, labels) {
     requestAnimationFrame(() => {
@@ -84,7 +76,7 @@ export function makeProgress(ui) {
     const big = h("div", { class: "spark" }), rows = h("div", { class: "box menu", style: "padding-block:2px" }); 
     const list = () => rows.replaceChildren(...life.weights().slice(-6).reverse().map((w) => h("div", { class: "row", style: "min-height:50px" }, h("span", {}, at(w.d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })), h("span", { class: "stepper inl" }, h("span", { class: "b" }, `${w.kg} kg`), h("button", { class: "round", style: "background:none", "aria-label": `Remove ${w.kg} kg`, onclick: () => { life.deleteWeight(w.d); play.pick(0); list(); } }, icon("x"))))));
     list();
-    ui.openSheet("Weight", [h("div", { class: "mid" }, h("h2", {}, "What do you weigh today?"), text), h("div", { class: "box", style: "text-align:center" }, h("div", { class: "k", style: "font-size:56px" }, k, h("small", {}, "kg")), r), b, ws.length > 1 ? h("div", { class: "box", style: "margin-top:12px" }, big) : null, ws.length ? h("div", { style: "margin-top:12px" }, rows) : null]);
+    ui.openSheet("Weight", [h("div", { class: "mid" }, h("h2", {}, "What do you weigh today?"), text), h("div", { class: "box", style: "text-align:center" }, h("div", { class: "k", style: "font-size:56px" }, k, h("small", {}, "kg")), r), b, ws.length > 1 ? h("div", { class: "box", style: "margin-top:12px" }, big) : null, h("label", { class: "box row", style: "margin:12px 0 0;padding-block:6px" }, h("span", { class: "b" }, "Goal weight"), h("span", { class: "row", style: "gap:6px" }, h("input", { class: "time", type: "number", inputmode: "decimal", step: "0.1", min: "30", max: "250", style: "width:90px", placeholder: "Not set", "aria-label": "Goal weight in kilograms", value: goalKg() ?? "", onchange: (e) => { const v = parseFloat(e.target.value); setGoalKg(v >= 30 && v <= 250 ? r1(v) : null); } }), h("span", { class: "soft" }, "kg"))), ws.length ? h("div", { style: "margin-top:12px" }, rows) : null]);
     if (ws.length > 1) line(big, ws.slice(-30), 130, true);
   }
 
@@ -114,5 +106,5 @@ export function makeProgress(ui) {
     const story = h("div", { class: "story" }, scroller, h("div", { class: "storytop" }, dots, h("button", { class: "round", "aria-label": "Close", onclick: () => ui.closeSheet() }, icon("x"))), hint);
     play.hello(); ui.openSheet("Your week in review", [story], { full: true, cls: "bleed" }); set(0);
   }
-  return { el, draw, show, enter: () => { back = 0; picked = null; } };
+  return { el, draw, enter: () => { back = 0; } };
 }
