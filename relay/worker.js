@@ -38,7 +38,8 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const given = req.headers.get("x-relay-key") || url.searchParams.get("key") || "";
-    if (env.RELAY_KEY && given !== env.RELAY_KEY) return json({ error: "wrong relay password" }, 401);
+    if (!env.RELAY_KEY) return json({ error: "Set the RELAY_KEY secret on this Worker" }, 500);
+    if (given !== env.RELAY_KEY) return json({ error: "wrong relay password" }, 401);
 
     if (path === "/ping") return json({ ok: true, ai: !!env.AI });
 
